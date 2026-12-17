@@ -17,7 +17,9 @@
   "dependencies": {
     "@orbitdesk/auth": "*",
     "@orbitdesk/contracts": "*",
+    "@orbitdesk/database": "*",
     "@orbitdesk/integrations": "*",
+    "@orbitdesk/observability": "*",
     "zod": "^3.24.2"
   }
 }

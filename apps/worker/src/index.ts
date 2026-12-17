@@ -2,11 +2,11 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Redis } from 'ioredis';
-import { parseWorkerConfig } from '@orbitdesk/config';
+import { parseWorkerConfig, resolveEncryptionMasterKey } from '@orbitdesk/config';
 import type { DependencyStatus } from '@orbitdesk/contracts';
 import { checkDatabaseHealth, closeDatabasePool, createDatabasePool } from '@orbitdesk/database';
 import { createLogger } from '@orbitdesk/observability';
-import { createWorkerRuntime } from './worker.js';
+import { createWorkerRuntime, resolveWorkerLlmProvider } from './worker.js';
 
 function loadRootEnvIfPresent(): void {
   const currentDir = path.dirname(fileURLToPath(import.meta.url));
@@ -57,6 +57,7 @@ async function checkRedisHealth(redis: Redis, timeoutMs = 2000): Promise<Depende
 async function start(): Promise<void> {
   loadRootEnvIfPresent();
   const config = parseWorkerConfig();
+  const encryptionMasterKey = resolveEncryptionMasterKey(config);
   const logger = createLogger({
     service: 'orbitdesk-worker',
     level: config.LOG_LEVEL,
@@ -74,6 +75,10 @@ async function start(): Promise<void> {
     // Readiness probe handles transient Redis errors gracefully.
   });
 
+  const bullRedis = new Redis(config.REDIS_URL, {
+    maxRetriesPerRequest: null,
+  });
+
   const runtime = await createWorkerRuntime({
     config,
     logger,
@@ -81,11 +86,22 @@ async function start(): Promise<void> {
       postgres: () => checkDatabaseHealth(pool),
       redis: () => checkRedisHealth(redis),
     },
+    queueConfig: {
+      pool,
+      redisConnection: bullRedis,
+      encryptionMasterKey,
+      llmProvider: resolveWorkerLlmProvider(config),
+    },
   });
 
   const shutdown = async (signal: string): Promise<void> => {
     logger.info({ signal }, 'Shutting down OrbitDesk worker');
-    await Promise.allSettled([runtime.stop(), closeDatabasePool(pool), redis.quit()]);
+    await Promise.allSettled([
+      runtime.stop(),
+      closeDatabasePool(pool),
+      redis.quit(),
+      bullRedis.quit(),
+    ]);
     process.exit(0);
   };
 
@@ -93,7 +109,14 @@ async function start(): Promise<void> {
   process.once('SIGTERM', () => void shutdown('SIGTERM'));
 }
 
-start().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : 'Failed to start OrbitDesk worker');
-  process.exit(1);
-});
+// Execute entrypoint only when run directly, not when imported by tests.
+const isDirectRun =
+  typeof process.argv[1] === 'string' &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isDirectRun) {
+  start().catch((error: unknown) => {
+    console.error(error instanceof Error ? error.message : 'Failed to start OrbitDesk worker');
+    process.exit(1);
+  });
+}

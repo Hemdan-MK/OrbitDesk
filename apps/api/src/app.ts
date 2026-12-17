@@ -2,10 +2,12 @@ import cors from 'cors';
 import express, { type Express, type Request, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
+import type { Queue } from 'bullmq';
 import type { Pool } from 'pg';
 import {
   DeterministicLocalLlmProvider,
   OpenAICompatibleLlmProvider,
+  type JiraTriageJobPayload,
   type LlmProvider,
 } from '@orbitdesk/ai';
 import type { ApiConfig } from '@orbitdesk/config';
@@ -29,6 +31,7 @@ import { createConversationsRouter } from './routes/conversations.routes.js';
 import { createIntegrationsRouter } from './routes/integrations.routes.js';
 import { createOrganizationsRouter } from './routes/organizations.routes.js';
 import { createToolExecutionsRouter } from './routes/tool-executions.routes.js';
+import { createWorkflowsRouter } from './routes/workflows.routes.js';
 import { buildOrgToolRegistry } from './services/tool-execution.service.js';
 
 export type ReadinessChecks = Record<string, () => Promise<DependencyStatus>>;
@@ -38,6 +41,7 @@ export interface CreateAppOptions {
   logger: AppLogger;
   readinessChecks: ReadinessChecks;
   pool?: Pool;
+  workflowQueue?: Pick<Queue<JiraTriageJobPayload>, 'add'>;
   encryptionMasterKey?: string;
   embeddingProvider?: EmbeddingProvider;
   llmProvider?: LlmProvider;
@@ -193,6 +197,17 @@ export function createApp(options: CreateAppOptions): Express {
       createToolExecutionsRouter({
         pool: options.pool,
         registry: toolRegistry,
+      }),
+    );
+    v1Router.use(
+      createWorkflowsRouter({
+        pool: options.pool,
+        logger: options.logger,
+        encryptionMasterKey,
+        embeddingProvider,
+        llmProvider,
+        workflowQueue: options.workflowQueue,
+        allowPrivateForTest: options.allowPrivateIntegrationUrlsForTest,
       }),
     );
   }

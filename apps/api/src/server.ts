@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Queue } from 'bullmq';
+import { WORKFLOW_QUEUE_NAME, type JiraTriageJobPayload } from '@orbitdesk/ai';
 import { parseApiConfig, resolveEncryptionMasterKey } from '@orbitdesk/config';
 import { checkDatabaseHealth, closeDatabasePool, createDatabasePool } from '@orbitdesk/database';
 import { createLogger } from '@orbitdesk/observability';
@@ -13,6 +15,16 @@ function loadRootEnvIfPresent(): void {
   if (existsSync(rootEnvPath) && typeof process.loadEnvFile === 'function') {
     process.loadEnvFile(rootEnvPath);
   }
+}
+
+function parseRedisConnection(redisUrl: string) {
+  const parsed = new URL(redisUrl);
+  return {
+    host: parsed.hostname,
+    port: Number(parsed.port || 6379),
+    ...(parsed.password ? { password: decodeURIComponent(parsed.password) } : {}),
+    maxRetriesPerRequest: null,
+  };
 }
 
 async function start(): Promise<void> {
@@ -30,10 +42,15 @@ async function start(): Promise<void> {
     // Readiness endpoint handles transient Redis errors without crashing startup.
   });
 
+  const workflowQueue = new Queue<JiraTriageJobPayload>(WORKFLOW_QUEUE_NAME, {
+    connection: parseRedisConnection(config.REDIS_URL),
+  });
+
   const app = createApp({
     config,
     logger,
     pool,
+    workflowQueue,
     encryptionMasterKey,
     readinessChecks: {
       postgres: () => checkDatabaseHealth(pool),
@@ -49,7 +66,7 @@ async function start(): Promise<void> {
     logger.info({ signal }, 'Shutting down OrbitDesk API');
     server.close(async () => {
       try {
-        await Promise.allSettled([closeDatabasePool(pool), redis.quit()]);
+        await Promise.allSettled([workflowQueue.close(), closeDatabasePool(pool), redis.quit()]);
       } finally {
         process.exit(0);
       }

@@ -1,5 +1,15 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
+import { Worker, type ConnectionOptions } from 'bullmq';
+import type { Pool } from 'pg';
+import {
+  DeterministicLocalLlmProvider,
+  OpenAICompatibleLlmProvider,
+  WORKFLOW_QUEUE_NAME,
+  executeJiraTriageWorkflow,
+  type JiraTriageJobPayload,
+  type LlmProvider,
+} from '@orbitdesk/ai';
 import type { WorkerConfig } from '@orbitdesk/config';
 import {
   buildErrorResponse,
@@ -8,14 +18,28 @@ import {
   type HealthResponse,
   type ReadinessResponse,
 } from '@orbitdesk/contracts';
+import {
+  DeterministicLocalEmbeddingProvider,
+  type EmbeddingProvider,
+} from '@orbitdesk/integrations';
 import type { AppLogger } from '@orbitdesk/observability';
 
 export type WorkerReadinessChecks = Record<string, () => Promise<DependencyStatus>>;
+
+export interface WorkerQueueConfig {
+  pool: Pool;
+  redisConnection: ConnectionOptions;
+  encryptionMasterKey: string;
+  embeddingProvider?: EmbeddingProvider;
+  llmProvider?: LlmProvider;
+  allowPrivateForTest?: boolean;
+}
 
 export interface WorkerRuntimeOptions {
   config: Pick<WorkerConfig, 'WORKER_HEALTH_PORT'>;
   logger: AppLogger;
   readinessChecks: WorkerReadinessChecks;
+  queueConfig?: WorkerQueueConfig;
   version?: string;
 }
 
@@ -31,12 +55,46 @@ function sendJson(res: ServerResponse, statusCode: number, body: unknown): void 
 }
 
 /**
- * Starts the worker health/readiness HTTP server and returns a handle for graceful shutdown.
+ * Starts the worker health/readiness server and optional BullMQ workflow processor.
  */
 export async function createWorkerRuntime(options: WorkerRuntimeOptions): Promise<WorkerRuntime> {
   const service = 'orbitdesk-worker';
   const version = options.version ?? '0.1.0';
-  const registeredQueues: readonly string[] = [];
+  const registeredQueues: string[] = [];
+  let bullWorker: Worker<JiraTriageJobPayload> | undefined;
+
+  if (options.queueConfig) {
+    const qc = options.queueConfig;
+    const embeddingProvider = qc.embeddingProvider ?? new DeterministicLocalEmbeddingProvider();
+    const llmProvider = qc.llmProvider ?? new DeterministicLocalLlmProvider();
+
+    bullWorker = new Worker<JiraTriageJobPayload>(
+      WORKFLOW_QUEUE_NAME,
+      async (job) => {
+        return executeJiraTriageWorkflow(
+          {
+            pool: qc.pool,
+            encryptionMasterKey: qc.encryptionMasterKey,
+            embeddingProvider,
+            llmProvider,
+            logger: options.logger,
+            allowPrivateForTest: qc.allowPrivateForTest,
+          },
+          job.data,
+        );
+      },
+      {
+        connection: qc.redisConnection,
+        concurrency: 2,
+      },
+    );
+
+    bullWorker.on('failed', (job, err) => {
+      options.logger.error({ jobId: job?.id, err: err.message }, 'BullMQ workflow job failed');
+    });
+
+    registeredQueues.push(WORKFLOW_QUEUE_NAME);
+  }
 
   const handleRequest = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const requestId = randomUUID();
@@ -133,8 +191,11 @@ export async function createWorkerRuntime(options: WorkerRuntimeOptions): Promis
   return {
     port,
     registeredQueues,
-    stop: () =>
-      new Promise<void>((resolve, reject) => {
+    stop: async () => {
+      if (bullWorker) {
+        await bullWorker.close();
+      }
+      await new Promise<void>((resolve, reject) => {
         server.close((error) => {
           if (error) {
             reject(error);
@@ -142,6 +203,19 @@ export async function createWorkerRuntime(options: WorkerRuntimeOptions): Promis
           }
           resolve();
         });
-      }),
+      });
+    },
   };
+}
+
+export function resolveWorkerLlmProvider(
+  config: Pick<WorkerConfig, 'LLM_PROVIDER' | 'LLM_API_KEY' | 'LLM_MODEL'>,
+): LlmProvider {
+  if (config.LLM_PROVIDER === 'openai' && config.LLM_API_KEY) {
+    return new OpenAICompatibleLlmProvider({
+      apiKey: config.LLM_API_KEY,
+      model: config.LLM_MODEL,
+    });
+  }
+  return new DeterministicLocalLlmProvider();
 }

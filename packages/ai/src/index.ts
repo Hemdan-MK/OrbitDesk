@@ -33,3 +33,9 @@ export {
   type ToolDefinition,
   type ToolExecutionContext,
 } from './tools/registry.js';
+export {
+  WORKFLOW_QUEUE_NAME,
+  executeJiraTriageWorkflow,
+  type JiraTriageJobPayload,
+  type WorkflowRunnerDeps,
+} from './workflows/jira-triage.js';

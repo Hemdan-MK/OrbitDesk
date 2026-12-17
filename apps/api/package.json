@@ -18,6 +18,7 @@
     "@orbitdesk/database": "*",
     "@orbitdesk/integrations": "*",
     "@orbitdesk/observability": "*",
+    "bullmq": "^5.45.0",
     "cors": "^2.8.5",
     "express": "^4.21.2",
     "express-rate-limit": "^7.5.0",
