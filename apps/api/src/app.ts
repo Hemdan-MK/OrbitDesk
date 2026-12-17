@@ -28,6 +28,8 @@ import { createAuthRouter } from './routes/auth.routes.js';
 import { createConversationsRouter } from './routes/conversations.routes.js';
 import { createIntegrationsRouter } from './routes/integrations.routes.js';
 import { createOrganizationsRouter } from './routes/organizations.routes.js';
+import { createToolExecutionsRouter } from './routes/tool-executions.routes.js';
+import { buildOrgToolRegistry } from './services/tool-execution.service.js';
 
 export type ReadinessChecks = Record<string, () => Promise<DependencyStatus>>;
 
@@ -160,6 +162,12 @@ export function createApp(options: CreateAppOptions): Express {
   v1Router.get('/ready', handleReady);
 
   if (options.pool) {
+    const toolRegistry = buildOrgToolRegistry(options.pool, {
+      encryptionMasterKey,
+      embeddingProvider,
+      allowPrivateForTest: options.allowPrivateIntegrationUrlsForTest,
+    });
+
     v1Router.use(createAuthRouter(options.pool, isProd));
     v1Router.use(createOrganizationsRouter(options.pool));
     v1Router.use(createAuditRouter(options.pool));
@@ -179,6 +187,12 @@ export function createApp(options: CreateAppOptions): Express {
         pool: options.pool,
         llmProvider,
         embeddingProvider,
+      }),
+    );
+    v1Router.use(
+      createToolExecutionsRouter({
+        pool: options.pool,
+        registry: toolRegistry,
       }),
     );
   }

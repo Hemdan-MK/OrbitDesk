@@ -3,6 +3,7 @@ export {
   analyzeAndRespond,
   type AnalyzeAndRespondOutput,
 } from './assistant.js';
+export { McpServerDispatcher, type McpJsonRpcResponse } from './mcp/server.js';
 export {
   DeterministicLocalLlmProvider,
   OpenAICompatibleLlmProvider,
@@ -15,3 +16,20 @@ export {
   type StructuredAnalysis,
 } from './provider.js';
 export { detectPromptInjection, frameUntrustedSources, verifyCitations } from './safety.js';
+export {
+  JiraAddCommentInputSchema,
+  JiraCreateIssueInputSchema,
+  JiraListIssuesInputSchema,
+  JiraUpdateIssueInputSchema,
+  SearchKnowledgeInputSchema,
+  registerOrbitDeskTools,
+  type OrbitDeskToolHandlers,
+} from './tools/jira-tools.js';
+export {
+  ToolConfirmationRequiredError,
+  ToolInputValidationError,
+  ToolNotFoundError,
+  ToolRegistry,
+  type ToolDefinition,
+  type ToolExecutionContext,
+} from './tools/registry.js';

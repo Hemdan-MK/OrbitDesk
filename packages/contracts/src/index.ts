@@ -233,3 +233,31 @@ export const SendMessageRequestSchema = z.object({
   content: z.string().trim().min(1).max(4000),
   providers: z.array(IntegrationProviderSchema).optional(),
 });
+
+/* ---------- Tool Execution, MCP & Workflow Contracts ---------- */
+
+export const ProposeToolExecutionRequestSchema = z.object({
+  toolName: z.string().trim().min(1).max(100),
+  input: z.record(z.unknown()),
+  idempotencyKey: z.string().trim().min(4).max(128).optional(),
+  conversationId: z.string().uuid().optional(),
+  workflowRunId: z.string().uuid().optional(),
+});
+
+export const StartJiraTriageWorkflowRequestSchema = z.object({
+  connectionId: z.string().uuid().optional(),
+  jql: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .default('resolution = Unresolved ORDER BY priority DESC, updated DESC'),
+  question: z
+    .string()
+    .trim()
+    .min(1)
+    .max(1000)
+    .default('Summarize recurring unresolved high-priority Jira problems and propose follow-ups.'),
+  projectKey: z.string().trim().min(1).max(32).default('OPS'),
+  maxResults: z.coerce.number().int().min(1).max(50).default(20),
+});
