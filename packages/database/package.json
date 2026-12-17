@@ -1,0 +1,25 @@
+{
+  "name": "@orbitdesk/database",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "db:migrate": "node dist/migrate-cli.js"
+  },
+  "dependencies": {
+    "@orbitdesk/config": "*",
+    "@orbitdesk/contracts": "*",
+    "@orbitdesk/observability": "*",
+    "@types/pg": "^8.11.11",
+    "pg": "^8.14.1"
+  }
+}

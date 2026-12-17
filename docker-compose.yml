@@ -1,0 +1,58 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: orbitdesk-postgres
+    restart: unless-stopped
+    ports:
+      - '5432:5432'
+    environment:
+      POSTGRES_USER: orbitdesk
+      POSTGRES_PASSWORD: orbitdesk_dev_only
+      POSTGRES_DB: orbitdesk
+    volumes:
+      - orbitdesk_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U orbitdesk -d orbitdesk']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: orbitdesk-redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    volumes:
+      - orbitdesk_redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  object-storage:
+    image: rustfs/rustfs:latest
+    container_name: orbitdesk-object-storage
+    restart: unless-stopped
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    environment:
+      RUSTFS_ACCESS_KEY: orbitdesk
+      RUSTFS_SECRET_KEY: orbitdesk_dev_only
+      RUSTFS_CONSOLE_ENABLE: 'true'
+      RUSTFS_ADDRESS: '0.0.0.0:9000'
+      RUSTFS_CONSOLE_ADDRESS: '0.0.0.0:9001'
+    volumes:
+      - orbitdesk_object_data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -sf http://localhost:9000/health || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  orbitdesk_pgdata:
+  orbitdesk_redisdata:
+  orbitdesk_object_data:
