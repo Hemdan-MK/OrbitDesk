@@ -44,6 +44,26 @@ const ApiConfigSchema = BaseConfigSchema.extend({
   WEB_ORIGIN: z.string().url('WEB_ORIGIN must be a valid URL').default('http://localhost:5173'),
   SESSION_SECRET: z.string().optional(),
   ACCESS_TOKEN_SECRET: z.string().optional(),
+  ENCRYPTION_MASTER_KEY: z.string().optional(),
+  OBJECT_STORAGE_ENDPOINT: z.string().optional(),
+  OBJECT_STORAGE_BUCKET: z.string().default('orbitdesk-dev'),
+  OBJECT_STORAGE_ACCESS_KEY: z.string().optional(),
+  OBJECT_STORAGE_SECRET_KEY: z.string().optional(),
+  MINIO_REGION: z.string().default('us-east-1'),
+  JIRA_CLIENT_ID: z.string().optional(),
+  JIRA_CLIENT_SECRET: z.string().optional(),
+  JIRA_REDIRECT_URI: z.string().optional(),
+  SLACK_CLIENT_ID: z.string().optional(),
+  SLACK_CLIENT_SECRET: z.string().optional(),
+  GOOGLE_DRIVE_CLIENT_ID: z.string().optional(),
+  GOOGLE_DRIVE_CLIENT_SECRET: z.string().optional(),
+  LLM_PROVIDER: z.string().default('local_deterministic'),
+  LLM_API_KEY: z.string().optional(),
+  LLM_MODEL: z.string().optional(),
+  EMBEDDING_MODEL: z.string().optional(),
+  PAYMENT_PROVIDER: z.string().default('stripe_test'),
+  PAYMENT_API_KEY: z.string().optional(),
+  PAYMENT_WEBHOOK_SECRET: z.string().optional(),
 }).superRefine((data, ctx) => {
   if (data.NODE_ENV === 'production') {
     if (!data.SESSION_SECRET || data.SESSION_SECRET.length < 32) {
@@ -60,11 +80,22 @@ const ApiConfigSchema = BaseConfigSchema.extend({
         message: 'ACCESS_TOKEN_SECRET must be at least 32 characters in production',
       });
     }
+    if (!data.ENCRYPTION_MASTER_KEY || data.ENCRYPTION_MASTER_KEY.length < 32) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['ENCRYPTION_MASTER_KEY'],
+        message: 'ENCRYPTION_MASTER_KEY must be at least 32 characters in production',
+      });
+    }
   }
 });
 
 const WorkerConfigSchema = BaseConfigSchema.extend({
   WORKER_HEALTH_PORT: z.coerce.number().int().min(1).max(65535).default(4001),
+  ENCRYPTION_MASTER_KEY: z.string().optional(),
+  LLM_PROVIDER: z.string().default('local_deterministic'),
+  LLM_API_KEY: z.string().optional(),
+  LLM_MODEL: z.string().optional(),
 });
 
 export type ApiConfig = z.infer<typeof ApiConfigSchema>;
@@ -112,4 +143,22 @@ export function parseWorkerConfig(
     throw new ConfigValidationError(result.error.issues);
   }
   return result.data;
+}
+
+const DEV_ONLY_FALLBACK_ENCRYPTION_KEY =
+  'orbitdesk-dev-only-encryption-master-key-do-not-use-in-prod';
+
+/**
+ * Resolves the encryption master key, requiring explicit configuration in production.
+ */
+export function resolveEncryptionMasterKey(
+  config: Pick<ApiConfig, 'NODE_ENV' | 'ENCRYPTION_MASTER_KEY'>,
+): string {
+  if (config.ENCRYPTION_MASTER_KEY && config.ENCRYPTION_MASTER_KEY.length >= 32) {
+    return config.ENCRYPTION_MASTER_KEY;
+  }
+  if (config.NODE_ENV === 'production') {
+    throw new Error('ENCRYPTION_MASTER_KEY must be configured with >= 32 characters in production');
+  }
+  return DEV_ONLY_FALLBACK_ENCRYPTION_KEY;
 }

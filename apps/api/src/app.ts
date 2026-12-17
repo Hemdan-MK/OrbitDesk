@@ -2,6 +2,7 @@ import cors from 'cors';
 import express, { type Express, type Request, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
+import type { Pool } from 'pg';
 import type { ApiConfig } from '@orbitdesk/config';
 import {
   buildErrorResponse,
@@ -13,6 +14,9 @@ import {
 import type { AppLogger } from '@orbitdesk/observability';
 import { createErrorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { createRequestContextMiddleware } from './middleware/request-context.js';
+import { createAuditRouter } from './routes/audit.routes.js';
+import { createAuthRouter } from './routes/auth.routes.js';
+import { createOrganizationsRouter } from './routes/organizations.routes.js';
 
 export type ReadinessChecks = Record<string, () => Promise<DependencyStatus>>;
 
@@ -20,16 +24,18 @@ export interface CreateAppOptions {
   config: Pick<ApiConfig, 'NODE_ENV' | 'WEB_ORIGIN'>;
   logger: AppLogger;
   readinessChecks: ReadinessChecks;
+  pool?: Pool;
   version?: string;
 }
 
 /**
- * Creates the Express application with security headers, CORS, request context, and health probes.
+ * Creates the Express application with security headers, CORS, request context, and domain routers.
  */
 export function createApp(options: CreateAppOptions): Express {
   const app = express();
   const version = options.version ?? '0.1.0';
   const service = 'orbitdesk-api';
+  const isProd = options.config.NODE_ENV === 'production';
 
   app.disable('x-powered-by');
   app.use(helmet());
@@ -44,7 +50,7 @@ export function createApp(options: CreateAppOptions): Express {
 
   const apiLimiter = rateLimit({
     windowMs: 60_000,
-    limit: 120,
+    limit: options.config.NODE_ENV === 'test' ? 1000 : 120,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     handler: (req, res) => {
@@ -121,6 +127,12 @@ export function createApp(options: CreateAppOptions): Express {
   v1Router.use(apiLimiter);
   v1Router.get('/health', handleHealth);
   v1Router.get('/ready', handleReady);
+
+  if (options.pool) {
+    v1Router.use(createAuthRouter(options.pool, isProd));
+    v1Router.use(createOrganizationsRouter(options.pool));
+    v1Router.use(createAuditRouter(options.pool));
+  }
 
   app.use('/api/v1', v1Router);
 

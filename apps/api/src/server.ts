@@ -32,6 +32,7 @@ async function start(): Promise<void> {
   const app = createApp({
     config,
     logger,
+    pool,
     readinessChecks: {
       postgres: () => checkDatabaseHealth(pool),
       redis: () => checkRedisHealth(redis),

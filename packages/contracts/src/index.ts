@@ -10,6 +10,7 @@ export const ErrorCodeSchema = z.enum([
   'NOT_FOUND',
   'CONFLICT',
   'RATE_LIMITED',
+  'QUOTA_EXCEEDED',
   'SERVICE_UNAVAILABLE',
   'INTERNAL_ERROR',
 ]);
@@ -85,6 +86,54 @@ export const PaginationQuerySchema = z.object({
 });
 
 export type PaginationQuery = z.infer<typeof PaginationQuerySchema>;
+
+/* ---------- Identity, Tenancy & Audit Contracts ---------- */
+
+export const OrgRoleSchema = z.enum(['owner', 'admin', 'manager', 'member']);
+export type OrgRole = z.infer<typeof OrgRoleSchema>;
+
+export const RegisterRequestSchema = z.object({
+  email: z.string().trim().email().max(320),
+  password: z.string().min(8).max(128),
+  displayName: z.string().trim().min(1).max(120),
+  organizationName: z.string().trim().min(2).max(120),
+});
+export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
+
+export const LoginRequestSchema = z.object({
+  email: z.string().trim().email().max(320),
+  password: z.string().min(1).max(128),
+});
+export type LoginRequest = z.infer<typeof LoginRequestSchema>;
+
+export const CreateOrganizationRequestSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+});
+export type CreateOrganizationRequest = z.infer<typeof CreateOrganizationRequestSchema>;
+
+export const CreateInvitationRequestSchema = z.object({
+  email: z.string().trim().email().max(320),
+  role: z.enum(['admin', 'manager', 'member']),
+});
+export type CreateInvitationRequest = z.infer<typeof CreateInvitationRequestSchema>;
+
+export const AcceptInvitationRequestSchema = z.object({
+  token: z.string().trim().min(16).max(256),
+});
+export type AcceptInvitationRequest = z.infer<typeof AcceptInvitationRequestSchema>;
+
+export const AuditEventSchema = z.object({
+  id: z.string().uuid(),
+  organizationId: z.string().uuid(),
+  actorUserId: z.string().uuid().nullable(),
+  action: z.string(),
+  resourceType: z.string(),
+  resourceId: z.string().nullable(),
+  requestId: z.string().nullable(),
+  metadata: z.record(z.unknown()),
+  createdAt: z.string(),
+});
+export type AuditEvent = z.infer<typeof AuditEventSchema>;
 
 /**
  * Constructs a standard API success envelope with a UTC ISO timestamp.
