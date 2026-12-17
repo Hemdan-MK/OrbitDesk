@@ -10,10 +10,12 @@ import {
 import { AuthorizationError, assertPermission } from '@orbitdesk/auth';
 import type { OrgRole } from '@orbitdesk/contracts';
 import {
+  GitHubClient,
   JiraClient,
   buildUserPrincipals,
   retrieveAuthorizedContext,
   type EmbeddingProvider,
+  type GitHubAuthConfig,
   type JiraAuthConfig,
 } from '@orbitdesk/integrations';
 import { AppError } from '../errors.js';
@@ -34,6 +36,7 @@ export interface ToolExecutionRecord {
   confirmationStatus: 'not_required' | 'pending' | 'approved' | 'rejected';
   idempotencyKey: string;
   errorMessage: string | null;
+  expiresAt: string;
   createdAt: string;
   completedAt: string | null;
 }
@@ -52,6 +55,7 @@ interface ToolExecutionRow {
   confirmation_status: ToolExecutionRecord['confirmationStatus'];
   idempotency_key: string;
   error_message: string | null;
+  expires_at: Date;
   created_at: Date;
   completed_at: Date | null;
 }
@@ -71,13 +75,15 @@ function mapToolRow(row: ToolExecutionRow): ToolExecutionRecord {
     confirmationStatus: row.confirmation_status,
     idempotencyKey: row.idempotency_key,
     errorMessage: row.error_message,
+    expiresAt: row.expires_at.toISOString(),
     createdAt: row.created_at.toISOString(),
     completedAt: row.completed_at ? row.completed_at.toISOString() : null,
   };
 }
 
 /**
- * Constructs the allowlisted OrbitDesk ToolRegistry backed by tenant-scoped Postgres and Jira Cloud.
+ * Constructs the allowlisted OrbitDesk ToolRegistry backed by tenant-scoped Postgres,
+ * Jira, Slack, Google Drive, and GitHub.
  */
 export function buildOrgToolRegistry(
   pool: Pool,
@@ -89,6 +95,7 @@ export function buildOrgToolRegistry(
 ): ToolRegistry {
   const registry = new ToolRegistry();
   const jiraClient = new JiraClient({ allowPrivateForTest: deps.allowPrivateForTest });
+  const githubClient = new GitHubClient({ allowPrivateForTest: deps.allowPrivateForTest });
 
   async function resolveJiraAuth(organizationId: string): Promise<JiraAuthConfig> {
     const { connection, credentials } = await loadAuthorizedConnection(pool, {
@@ -101,6 +108,18 @@ export function buildOrgToolRegistry(
       email: credentials.email,
       apiToken: credentials.apiToken,
       accessToken: credentials.accessToken,
+    };
+  }
+
+  async function resolveGitHubAuth(organizationId: string): Promise<GitHubAuthConfig> {
+    const { connection, credentials } = await loadAuthorizedConnection(pool, {
+      organizationId,
+      provider: 'github',
+      encryptionMasterKey: deps.encryptionMasterKey,
+    });
+    return {
+      baseUrl: connection.base_url,
+      token: credentials.token ?? '',
     };
   }
 
@@ -148,6 +167,37 @@ export function buildOrgToolRegistry(
       return result.rows;
     },
 
+    getJiraIssue: async (input, ctx) => {
+      const principals = buildUserPrincipals({
+        organizationId: ctx.organizationId,
+        userId: ctx.actorUserId,
+        email: ctx.actorEmail,
+        role: ctx.role,
+      });
+      const localRes = await pool.query<{
+        external_id: string;
+        title: string;
+        content: string;
+        status: string | null;
+        priority: string | null;
+        url: string | null;
+      }>(
+        `
+        SELECT external_id, title, content, status, priority, url
+        FROM external_items
+        WHERE organization_id = $1 AND provider = 'jira' AND external_id = $2
+          AND (visibility = 'org' OR allowed_principals && $3::text[])
+        LIMIT 1
+        `,
+        [ctx.organizationId, input.issueKey, principals],
+      );
+      if (localRes.rows[0]) {
+        return localRes.rows[0];
+      }
+      const auth = await resolveJiraAuth(ctx.organizationId);
+      return jiraClient.getIssue(auth, input.issueKey);
+    },
+
     searchKnowledge: async (input, ctx) => {
       const principals = buildUserPrincipals({
         organizationId: ctx.organizationId,
@@ -164,6 +214,70 @@ export function buildOrgToolRegistry(
         providers: input.providers,
         limit: input.limit,
       });
+    },
+
+    getItemByRef: async (provider, ref, ctx) => {
+      const principals = buildUserPrincipals({
+        organizationId: ctx.organizationId,
+        userId: ctx.actorUserId,
+        email: ctx.actorEmail,
+        role: ctx.role,
+      });
+      const res = await pool.query<{
+        external_id: string;
+        title: string;
+        content: string;
+        url: string | null;
+      }>(
+        `
+        SELECT external_id, title, content, url
+        FROM external_items
+        WHERE organization_id = $1 AND provider = $2 AND external_id = $3
+          AND (visibility = 'org' OR allowed_principals && $4::text[])
+        LIMIT 1
+        `,
+        [ctx.organizationId, provider, ref, principals],
+      );
+      if (!res.rows[0]) {
+        throw new AppError(404, 'NOT_FOUND', `Authorized ${provider} item "${ref}" not found`);
+      }
+      return res.rows[0];
+    },
+
+    getGitHubRepository: async (input, ctx) => {
+      const auth = await resolveGitHubAuth(ctx.organizationId);
+      return githubClient.getRepository(auth, input.owner, input.repo);
+    },
+
+    getGitHubPullRequest: async (input, ctx) => {
+      const principals = buildUserPrincipals({
+        organizationId: ctx.organizationId,
+        userId: ctx.actorUserId,
+        email: ctx.actorEmail,
+        role: ctx.role,
+      });
+      const ref = `gh:${input.owner}/${input.repo}#${input.pullNumber}`;
+      const localRes = await pool.query<{
+        external_id: string;
+        title: string;
+        content: string;
+        status: string | null;
+        url: string | null;
+      }>(
+        `
+        SELECT external_id, title, content, status, url
+        FROM external_items
+        WHERE organization_id = $1 AND provider = 'github' AND external_id = $2
+          AND (visibility = 'org' OR allowed_principals && $3::text[])
+        LIMIT 1
+        `,
+        [ctx.organizationId, ref, principals],
+      );
+      if (localRes.rows[0]) {
+        return localRes.rows[0];
+      }
+      const auth = await resolveGitHubAuth(ctx.organizationId);
+      return githubClient.getPullRequest(auth, input.owner, input.repo, input.pullNumber);
     },
 
     createJiraIssue: async (input, ctx) => {
@@ -206,6 +320,7 @@ export async function proposeToolExecution(
     idempotencyKey?: string;
     conversationId?: string;
     workflowRunId?: string;
+    expiresInSeconds?: number;
   },
 ): Promise<ToolExecutionRecord> {
   const tool = registry.get(params.toolName);
@@ -242,6 +357,7 @@ export async function proposeToolExecution(
   }
 
   if (tool.requiresConfirmation) {
+    const ttlSeconds = params.expiresInSeconds ?? 86_400;
     const insertRes = await pool.query<ToolExecutionRow>(
       `
       INSERT INTO tool_executions (
@@ -253,9 +369,10 @@ export async function proposeToolExecution(
         input_json,
         status,
         confirmation_status,
-        idempotency_key
+        idempotency_key,
+        expires_at
       )
-      VALUES ($1, $2, $3, $4, $5, $6::jsonb, 'pending_approval', 'pending', $7)
+      VALUES ($1, $2, $3, $4, $5, $6::jsonb, 'pending_approval', 'pending', $7, NOW() + make_interval(secs => $8))
       RETURNING *
       `,
       [
@@ -266,6 +383,7 @@ export async function proposeToolExecution(
         params.toolName,
         JSON.stringify(validatedInput),
         idempotencyKey,
+        ttlSeconds,
       ],
     );
     const created = insertRes.rows[0]!;
@@ -277,7 +395,11 @@ export async function proposeToolExecution(
       resourceType: 'tool_execution',
       resourceId: created.id,
       requestId: params.requestId,
-      metadata: { toolName: params.toolName, requiresConfirmation: true },
+      metadata: {
+        toolName: params.toolName,
+        requiresConfirmation: true,
+        expiresAt: created.expires_at.toISOString(),
+      },
     });
 
     return mapToolRow(created);
@@ -347,7 +469,7 @@ export async function proposeToolExecution(
 }
 
 /**
- * Approves and executes a pending tool call idempotently under row lock.
+ * Approves and executes a pending tool call idempotently under row lock, enforcing expiration.
  */
 export async function confirmToolExecution(
   pool: Pool,
@@ -402,6 +524,19 @@ export async function confirmToolExecution(
       );
     }
 
+    if (found.expires_at.getTime() <= Date.now()) {
+      await client.query(
+        `
+        UPDATE tool_executions
+        SET status = 'rejected', confirmation_status = 'rejected', error_message = 'Approval expired'
+        WHERE id = $1
+        `,
+        [found.id],
+      );
+      await client.query('COMMIT');
+      throw new AppError(409, 'CONFLICT', 'Approval request has expired');
+    }
+
     const tool = registry.get(found.tool_name);
     if (!tool) {
       throw new ToolNotFoundError(found.tool_name);
@@ -420,7 +555,7 @@ export async function confirmToolExecution(
     lockedRow = updated.rows[0]!;
     await client.query('COMMIT');
   } catch (error) {
-    await client.query('ROLLBACK');
+    await client.query('ROLLBACK').catch(() => {});
     if (error instanceof AuthorizationError) {
       throw new AppError(403, 'FORBIDDEN', error.message);
     }

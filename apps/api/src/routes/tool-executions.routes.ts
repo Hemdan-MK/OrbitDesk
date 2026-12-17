@@ -20,6 +20,10 @@ export interface ToolExecutionsRouterDeps {
   registry: ToolRegistry;
 }
 
+const ExtendedProposeSchema = ProposeToolExecutionRequestSchema.extend({
+  expiresInSeconds: z.coerce.number().int().min(1).max(604_800).optional(),
+});
+
 export function createToolExecutionsRouter(deps: ToolExecutionsRouterDeps): Router {
   const router = Router();
   const requireAuth = createAuthMiddleware(deps.pool);
@@ -43,7 +47,7 @@ export function createToolExecutionsRouter(deps: ToolExecutionsRouterDeps): Rout
     requirePermission('assistant:use'),
     (req, res, next) => {
       void (async () => {
-        const input = ProposeToolExecutionRequestSchema.parse(req.body);
+        const input = ExtendedProposeSchema.parse(req.body);
         const auth = req.auth!;
         const execution = await proposeToolExecution(deps.pool, deps.registry, {
           organizationId: auth.organizationId,
@@ -56,6 +60,7 @@ export function createToolExecutionsRouter(deps: ToolExecutionsRouterDeps): Rout
           idempotencyKey: input.idempotencyKey,
           conversationId: input.conversationId,
           workflowRunId: input.workflowRunId,
+          expiresInSeconds: input.expiresInSeconds,
         });
 
         res.status(201).json(buildSuccessResponse({ execution }, req.requestId));

@@ -31,6 +31,7 @@ import { createAuthRouter } from './routes/auth.routes.js';
 import { createBillingRouter } from './routes/billing.routes.js';
 import { createConversationsRouter } from './routes/conversations.routes.js';
 import { createIntegrationsRouter } from './routes/integrations.routes.js';
+import { createMetricsRouter } from './routes/metrics.routes.js';
 import { createOrganizationsRouter } from './routes/organizations.routes.js';
 import { createToolExecutionsRouter } from './routes/tool-executions.routes.js';
 import { createWorkflowsRouter } from './routes/workflows.routes.js';
@@ -233,6 +234,7 @@ export function createApp(options: CreateAppOptions): Express {
         webhookSecret: paymentWebhookSecret,
       }),
     );
+    v1Router.use(createMetricsRouter(options.pool));
   }
 
   app.use('/api/v1', v1Router);

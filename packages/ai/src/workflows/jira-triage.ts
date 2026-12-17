@@ -57,6 +57,21 @@ interface StepRow {
   attempts: number;
 }
 
+async function isRunCancelled(pool: Pool, workflowRunId: string): Promise<boolean> {
+  const res = await pool.query<{ status: string }>(
+    'SELECT status FROM workflow_runs WHERE id = $1 LIMIT 1',
+    [workflowRunId],
+  );
+  return res.rows[0]?.status === 'cancelled';
+}
+
+async function updateRunStage(pool: Pool, workflowRunId: string, stage: string): Promise<void> {
+  await pool.query(
+    `UPDATE workflow_runs SET status = $1, error_message = NULL, updated_at = NOW() WHERE id = $2 AND status != 'cancelled'`,
+    [stage, workflowRunId],
+  );
+}
+
 async function getCompletedStep(
   pool: Pool,
   workflowRunId: string,
@@ -137,13 +152,14 @@ async function markStepFailed(
 }
 
 /**
- * Executes the durable Jira triage workflow with per-step PostgreSQL checkpoints.
- * Completed steps are skipped on retry/resume so external reads/writes are never duplicated.
+ * Executes the durable Jira triage workflow with granular lifecycle stages, cancellation checks,
+ * and per-step PostgreSQL checkpoints.
  */
 export async function executeJiraTriageWorkflow(
   deps: WorkflowRunnerDeps,
   job: JiraTriageJobPayload,
 ): Promise<{ status: string }> {
+  const startedAt = Date.now();
   const runRes = await deps.pool.query<WorkflowRunRow>(
     `
     SELECT id, organization_id, created_by, workflow_type, status, input_json
@@ -158,15 +174,11 @@ export async function executeJiraTriageWorkflow(
   if (!run) {
     throw new Error('Workflow run not found');
   }
+  if (run.status === 'cancelled') {
+    return { status: 'cancelled' };
+  }
 
-  await deps.pool.query(
-    `
-    UPDATE workflow_runs
-    SET status = 'running', error_message = NULL, updated_at = NOW()
-    WHERE id = $1
-    `,
-    [run.id],
-  );
+  await updateRunStage(deps.pool, run.id, 'retrieving_context');
 
   try {
     // Step 1: Fetch unresolved high-priority Jira issues
@@ -321,7 +333,12 @@ export async function executeJiraTriageWorkflow(
       }
     }
 
-    // Step 2: Analyze recurring problems & generate grounded summary
+    if (await isRunCancelled(deps.pool, run.id)) {
+      return { status: 'cancelled' };
+    }
+
+    // Step 2: Analyze recurring problems & generate structured evidence-backed report
+    await updateRunStage(deps.pool, run.id, 'analyzing');
     let step2Output = await getCompletedStep(deps.pool, run.id, 'analyze_recurring_problems');
     if (!step2Output) {
       const attempt = await markStepRunning(
@@ -352,12 +369,9 @@ export async function executeJiraTriageWorkflow(
           userPrincipals: principals,
           query: question,
           queryEmbedding: qEmbed ?? [],
-          providers: ['jira'],
-          limit: 10,
+          limit: 12,
         });
 
-        // For explicit triage over Step 1's fetched Jira issues, ensure all authorized passages
-        // fetched in Step 1 are eligible even if the user prompt uses general triage phrasing.
         const issueKeys = Array.isArray(step1Output.issueKeys)
           ? (step1Output.issueKeys as string[])
           : [];
@@ -414,6 +428,10 @@ export async function executeJiraTriageWorkflow(
         step2Output = {
           answer: analysis.answer,
           recurringThemes: analysis.recurringThemes,
+          verifiedFacts: analysis.verifiedFacts,
+          inferences: analysis.inferences,
+          recommendations: analysis.recommendations,
+          unknowns: analysis.unknowns,
           citations: analysis.citations,
           proposedActions: analysis.proposedActions,
           abstained: analysis.abstained,
@@ -427,7 +445,12 @@ export async function executeJiraTriageWorkflow(
       }
     }
 
+    if (await isRunCancelled(deps.pool, run.id)) {
+      return { status: 'cancelled' };
+    }
+
     // Step 3: Propose follow-up Jira tasks for human approval
+    await updateRunStage(deps.pool, run.id, 'preparing_actions');
     let step3Output = await getCompletedStep(deps.pool, run.id, 'propose_followup_actions');
     if (!step3Output) {
       await markStepRunning(deps.pool, run.organization_id, run.id, 'propose_followup_actions', 3);
@@ -453,9 +476,9 @@ export async function executeJiraTriageWorkflow(
             `
             INSERT INTO tool_executions (
               organization_id, workflow_run_id, requested_by, tool_name, input_json,
-              status, confirmation_status, idempotency_key
+              status, confirmation_status, idempotency_key, expires_at
             )
-            VALUES ($1, $2, $3, $4, $5::jsonb, 'pending_approval', 'pending', $6)
+            VALUES ($1, $2, $3, $4, $5::jsonb, 'pending_approval', 'pending', $6, NOW() + INTERVAL '24 hours')
             ON CONFLICT (organization_id, idempotency_key)
             DO UPDATE SET workflow_run_id = EXCLUDED.workflow_run_id
             RETURNING id
@@ -478,14 +501,15 @@ export async function executeJiraTriageWorkflow(
         await markStepCompleted(deps.pool, run.id, 'propose_followup_actions', step3Output);
 
         const nextStatus = executionIds.length > 0 ? 'awaiting_approval' : 'completed';
+        const latencyMs = Math.max(0, Date.now() - startedAt);
         await deps.pool.query(
           `
           UPDATE workflow_runs
-          SET status = $1, summary_json = $2::jsonb, updated_at = NOW(),
+          SET status = $1, summary_json = $2::jsonb, latency_ms = $3, updated_at = NOW(),
               completed_at = CASE WHEN $1 = 'completed' THEN NOW() ELSE NULL END
-          WHERE id = $3
+          WHERE id = $4 AND status != 'cancelled'
           `,
-          [nextStatus, JSON.stringify(step2Output), run.id],
+          [nextStatus, JSON.stringify(step2Output), latencyMs, run.id],
         );
 
         await deps.pool.query(
@@ -501,7 +525,7 @@ export async function executeJiraTriageWorkflow(
               : 'workflow.completed',
             run.id,
             job.requestId,
-            JSON.stringify({ proposedCount: executionIds.length }),
+            JSON.stringify({ proposedCount: executionIds.length, latencyMs }),
           ],
         );
 
@@ -525,22 +549,20 @@ export async function executeJiraTriageWorkflow(
     const pendingCount = Number(pendingRes.rows[0]?.count ?? '0');
 
     if (pendingCount > 0) {
-      await deps.pool.query(
-        `UPDATE workflow_runs SET status = 'awaiting_approval', updated_at = NOW() WHERE id = $1`,
-        [run.id],
-      );
+      await updateRunStage(deps.pool, run.id, 'awaiting_approval');
       return { status: 'awaiting_approval' };
     }
 
     await markStepRunning(deps.pool, run.organization_id, run.id, 'finalize_approvals', 4);
     await markStepCompleted(deps.pool, run.id, 'finalize_approvals', { finalized: true });
+    const totalLatencyMs = Math.max(0, Date.now() - startedAt);
     await deps.pool.query(
       `
       UPDATE workflow_runs
-      SET status = 'completed', summary_json = $1::jsonb, updated_at = NOW(), completed_at = NOW()
-      WHERE id = $2
+      SET status = 'completed', summary_json = $1::jsonb, latency_ms = $2, updated_at = NOW(), completed_at = NOW()
+      WHERE id = $3 AND status != 'cancelled'
       `,
-      [JSON.stringify(step2Output), run.id],
+      [JSON.stringify(step2Output), totalLatencyMs, run.id],
     );
 
     await deps.pool.query(
@@ -556,7 +578,7 @@ export async function executeJiraTriageWorkflow(
     const errMsg = error instanceof Error ? error.message : 'Workflow failed';
     deps.logger.error({ workflowRunId: run.id, err: errMsg }, 'Workflow execution failed');
     await deps.pool.query(
-      `UPDATE workflow_runs SET status = 'failed', error_message = $1, updated_at = NOW() WHERE id = $2`,
+      `UPDATE workflow_runs SET status = 'failed', error_message = $1, updated_at = NOW() WHERE id = $2 AND status != 'cancelled'`,
       [errMsg, run.id],
     );
     throw error;

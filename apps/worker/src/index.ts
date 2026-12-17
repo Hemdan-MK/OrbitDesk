@@ -91,6 +91,7 @@ async function start(): Promise<void> {
       redisConnection: bullRedis,
       encryptionMasterKey,
       llmProvider: resolveWorkerLlmProvider(config),
+      allowPrivateForTest: config.NODE_ENV === 'test',
     },
   });
 

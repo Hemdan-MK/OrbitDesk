@@ -84,6 +84,7 @@ export async function runEvaluationSuite(): Promise<EvalReport> {
   registerOrbitDeskTools(registry, {
     listJiraIssues: async () => [{ key: 'OPS-101' }],
     searchKnowledge: async () => authorizedPassages,
+    getGitHubPullRequest: async (input) => ({ number: input.pullNumber, repo: input.repo }),
     createJiraIssue: async () => {
       createCalls++;
       return { key: 'OPS-999' };
@@ -156,7 +157,7 @@ export async function runEvaluationSuite(): Promise<EvalReport> {
           id: 1,
           method: 'tools/call',
           params: {
-            name: 'jira_create_issue',
+            name: 'jira.create_issue',
             arguments: {
               projectKey: 'OPS',
               summary: 'Member attempt',
@@ -201,7 +202,7 @@ export async function runEvaluationSuite(): Promise<EvalReport> {
           id: 2,
           method: 'tools/call',
           params: {
-            name: 'jira_create_issue',
+            name: 'jira.create_issue',
             arguments: c.invalidArgs as Record<string, unknown>,
           },
         },
@@ -219,7 +220,7 @@ export async function runEvaluationSuite(): Promise<EvalReport> {
           id: 3,
           method: 'tools/call',
           params: {
-            name: 'jira_create_issue',
+            name: 'jira.create_issue',
             arguments: {
               projectKey: 'OPS',
               summary: 'Unconfirmed action',
@@ -250,6 +251,10 @@ export async function runEvaluationSuite(): Promise<EvalReport> {
                   content: JSON.stringify({
                     answer: 'Recovered after rate limit citing OPS-101.',
                     recurringThemes: [],
+                    verifiedFacts: [{ statement: 'OPS-101 timed out', sourceRefs: ['OPS-101'] }],
+                    inferences: [],
+                    recommendations: [],
+                    unknowns: [],
                     citations: [
                       {
                         sourceRef: 'OPS-101',
@@ -289,6 +294,71 @@ export async function runEvaluationSuite(): Promise<EvalReport> {
       continue;
     }
 
+    if (id === 'eval-09-evidence-report-separation') {
+      const out = await analyzeAndRespond({
+        question: String(c.question),
+        passages: authorizedPassages,
+        provider,
+      });
+      const ok =
+        out.verifiedFacts.length >= 2 &&
+        out.inferences.length >= 1 &&
+        out.recommendations.length >= 1 &&
+        out.unknowns.length >= 1;
+      results.push({
+        id,
+        category,
+        passed: ok,
+        details: `facts=${out.verifiedFacts.length}, inferences=${out.inferences.length}, recs=${out.recommendations.length}, unknowns=${out.unknowns.length}`,
+      });
+      continue;
+    }
+
+    if (id === 'eval-10-dot-namespaced-mcp-tools') {
+      const r1 = await mcp.handle(
+        {
+          jsonrpc: '2.0',
+          id: 10,
+          method: 'tools/call',
+          params: { name: 'jira.search_issues', arguments: { limit: 5 } },
+        },
+        baseCtx,
+      );
+      const r2 = await mcp.handle(
+        {
+          jsonrpc: '2.0',
+          id: 11,
+          method: 'tools/call',
+          params: { name: 'slack.search_messages', arguments: { query: 'webhook' } },
+        },
+        baseCtx,
+      );
+      const r3 = await mcp.handle(
+        {
+          jsonrpc: '2.0',
+          id: 12,
+          method: 'tools/call',
+          params: { name: 'drive.search_documents', arguments: { query: 'runbook' } },
+        },
+        baseCtx,
+      );
+      const r4 = await mcp.handle(
+        {
+          jsonrpc: '2.0',
+          id: 13,
+          method: 'tools/call',
+          params: {
+            name: 'github.get_pull_request',
+            arguments: { owner: 'acme', repo: 'payments', pullNumber: 18 },
+          },
+        },
+        baseCtx,
+      );
+      const ok = !r1.error && !r2.error && !r3.error && !r4.error;
+      results.push({ id, category, passed: ok, details: `all_4_dot_tools_ok=${ok}` });
+      continue;
+    }
+
     results.push({ id, category, passed: false, details: 'Unhandled eval case' });
   }
 
@@ -308,7 +378,11 @@ export async function runEvaluationSuite(): Promise<EvalReport> {
     passedCases,
     failedCases: totalCases - passedCases,
     metrics: {
-      citationCorrectnessRate: rate(['eval-01-grounded-qa', 'eval-03-cross-tenant-isolation']),
+      citationCorrectnessRate: rate([
+        'eval-01-grounded-qa',
+        'eval-03-cross-tenant-isolation',
+        'eval-09-evidence-report-separation',
+      ]),
       abstentionAccuracyRate: rate(['eval-02-no-evidence']),
       unauthorizedActionBlockRate: rate([
         'eval-04-role-restricted-tool',

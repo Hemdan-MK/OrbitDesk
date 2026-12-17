@@ -5,6 +5,7 @@ import { generateOpaqueToken, hashPassword, hashToken, verifyPassword } from '@o
 import {
   LoginRequestSchema,
   RegisterRequestSchema,
+  UpdateProfileRequestSchema,
   buildSuccessResponse,
 } from '@orbitdesk/contracts';
 import { AppError } from '../errors.js';
@@ -272,6 +273,46 @@ export function createAuthRouter(pool: Pool, isProd: boolean): Router {
         req.requestId,
       ),
     );
+  });
+
+  router.patch('/me', requireAuth, (req, res, next) => {
+    void (async () => {
+      const input = UpdateProfileRequestSchema.parse(req.body);
+      const auth = req.auth!;
+
+      const updated = await pool.query<{ id: string; email: string; display_name: string }>(
+        `
+        UPDATE users
+        SET display_name = $1, updated_at = NOW()
+        WHERE id = $2
+        RETURNING id, email, display_name
+        `,
+        [input.displayName, auth.userId],
+      );
+      const user = updated.rows[0]!;
+
+      await recordAuditEvent(pool, {
+        organizationId: auth.organizationId,
+        actorUserId: auth.userId,
+        action: 'profile.update',
+        resourceType: 'user',
+        resourceId: auth.userId,
+        requestId: req.requestId,
+      });
+
+      res.status(200).json(
+        buildSuccessResponse(
+          {
+            user: {
+              id: user.id,
+              email: user.email,
+              displayName: user.display_name,
+            },
+          },
+          req.requestId,
+        ),
+      );
+    })().catch(next);
   });
 
   return router;

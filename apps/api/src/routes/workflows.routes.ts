@@ -154,11 +154,12 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
         workflow_type: string;
         status: string;
         error_message: string | null;
+        latency_ms: number | null;
         created_at: Date;
         completed_at: Date | null;
       }>(
         `
-        SELECT id, workflow_type, status, error_message, created_at, completed_at
+        SELECT id, workflow_type, status, error_message, latency_ms, created_at, completed_at
         FROM workflow_runs
         WHERE organization_id = $1
         ORDER BY created_at DESC
@@ -175,6 +176,7 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
               workflowType: r.workflow_type,
               status: r.status,
               errorMessage: r.error_message,
+              latencyMs: r.latency_ms,
               createdAt: r.created_at.toISOString(),
               completedAt: r.completed_at ? r.completed_at.toISOString() : null,
             })),
@@ -199,11 +201,14 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
           input_json: unknown;
           summary_json: unknown;
           error_message: string | null;
+          latency_ms: number | null;
+          cancelled_at: Date | null;
           created_at: Date;
           completed_at: Date | null;
         }>(
           `
-          SELECT id, workflow_type, status, input_json, summary_json, error_message, created_at, completed_at
+          SELECT id, workflow_type, status, input_json, summary_json, error_message,
+                 latency_ms, cancelled_at, created_at, completed_at
           FROM workflow_runs
           WHERE id = $1 AND organization_id = $2
           LIMIT 1
@@ -240,9 +245,10 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
           output_json: unknown;
           status: string;
           confirmation_status: string;
+          expires_at: Date;
         }>(
           `
-          SELECT id, tool_name, input_json, output_json, status, confirmation_status
+          SELECT id, tool_name, input_json, output_json, status, confirmation_status, expires_at
           FROM tool_executions
           WHERE workflow_run_id = $1 AND organization_id = $2
           ORDER BY created_at ASC
@@ -260,6 +266,8 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
                 input: run.input_json,
                 summary: run.summary_json,
                 errorMessage: run.error_message,
+                latencyMs: run.latency_ms,
+                cancelledAt: run.cancelled_at ? run.cancelled_at.toISOString() : null,
                 createdAt: run.created_at.toISOString(),
                 completedAt: run.completed_at ? run.completed_at.toISOString() : null,
               },
@@ -278,6 +286,7 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
                 output: t.output_json,
                 status: t.status,
                 confirmationStatus: t.confirmation_status,
+                expiresAt: t.expires_at.toISOString(),
               })),
             },
             req.requestId,
@@ -296,12 +305,16 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
         const { runId } = RunIdParamSchema.parse(req.params);
         const auth = req.auth!;
 
-        const runCheck = await deps.pool.query<{ id: string }>(
-          'SELECT id FROM workflow_runs WHERE id = $1 AND organization_id = $2 LIMIT 1',
+        const runCheck = await deps.pool.query<{ id: string; status: string }>(
+          'SELECT id, status FROM workflow_runs WHERE id = $1 AND organization_id = $2 LIMIT 1',
           [runId, auth.organizationId],
         );
-        if (!runCheck.rows[0]) {
+        const found = runCheck.rows[0];
+        if (!found) {
           throw new AppError(404, 'NOT_FOUND', 'Workflow run not found');
+        }
+        if (found.status === 'cancelled') {
+          throw new AppError(409, 'CONFLICT', 'Cannot resume a cancelled workflow run');
         }
 
         const jobPayload: JiraTriageJobPayload = {
@@ -341,6 +354,54 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
           .json(
             buildSuccessResponse({ workflowRunId: runId, status: outcome.status }, req.requestId),
           );
+      })().catch(next);
+    },
+  );
+
+  router.post(
+    '/workflows/:runId/cancel',
+    requireAuth,
+    requirePermission('workflow:run'),
+    (req, res, next) => {
+      void (async () => {
+        const { runId } = RunIdParamSchema.parse(req.params);
+        const auth = req.auth!;
+
+        const updated = await deps.pool.query<{ id: string; status: string }>(
+          `
+          UPDATE workflow_runs
+          SET status = 'cancelled', cancelled_at = NOW(), updated_at = NOW()
+          WHERE id = $1 AND organization_id = $2 AND status NOT IN ('completed', 'cancelled')
+          RETURNING id, status
+          `,
+          [runId, auth.organizationId],
+        );
+
+        if (!updated.rows[0]) {
+          throw new AppError(404, 'NOT_FOUND', 'Active workflow run not found');
+        }
+
+        await deps.pool.query(
+          `
+          UPDATE tool_executions
+          SET status = 'rejected', confirmation_status = 'rejected', error_message = 'Workflow cancelled'
+          WHERE workflow_run_id = $1 AND organization_id = $2 AND status = 'pending_approval'
+          `,
+          [runId, auth.organizationId],
+        );
+
+        await recordAuditEvent(deps.pool, {
+          organizationId: auth.organizationId,
+          actorUserId: auth.userId,
+          action: 'workflow.cancelled',
+          resourceType: 'workflow_run',
+          resourceId: runId,
+          requestId: req.requestId,
+        });
+
+        res
+          .status(200)
+          .json(buildSuccessResponse({ workflowRunId: runId, status: 'cancelled' }, req.requestId));
       })().catch(next);
     },
   );

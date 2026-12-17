@@ -69,6 +69,7 @@ async function start(): Promise<void> {
     workflowQueue,
     objectStorage,
     encryptionMasterKey,
+    allowPrivateIntegrationUrlsForTest: config.NODE_ENV === 'test',
     readinessChecks: {
       postgres: () => checkDatabaseHealth(pool),
       redis: () => checkRedisHealth(redis),

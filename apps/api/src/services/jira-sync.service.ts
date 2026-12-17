@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import { decryptSecret } from '@orbitdesk/auth';
+import type { IntegrationProvider } from '@orbitdesk/contracts';
 import {
   JiraClient,
   chunkText,
@@ -14,7 +15,7 @@ import { AppError } from '../errors.js';
 export interface StoredConnectionRow {
   id: string;
   organization_id: string;
-  provider: 'jira' | 'slack' | 'google_drive';
+  provider: IntegrationProvider;
   external_account_id: string;
   display_name: string;
   base_url: string;
@@ -31,7 +32,7 @@ export async function loadAuthorizedConnection(
   params: {
     organizationId: string;
     connectionId?: string;
-    provider?: 'jira' | 'slack' | 'google_drive';
+    provider?: IntegrationProvider;
     encryptionMasterKey: string;
   },
 ): Promise<{ connection: StoredConnectionRow; credentials: Record<string, string> }> {

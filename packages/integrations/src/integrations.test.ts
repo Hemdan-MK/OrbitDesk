@@ -70,3 +70,36 @@ describe('@orbitdesk/integrations', () => {
     expect(item.externalId).toBe('SEC-9');
   });
 });
+
+import { normalizeGitHubPullRequest, normalizeGitHubRepository } from './index.js';
+
+describe('@orbitdesk/integrations GitHub normalizers', () => {
+  it('normalizes private GitHub repo and pull request with restricted ACLs', () => {
+    const repo = {
+      id: 42,
+      full_name: 'acme/payments-service',
+      description: 'Core checkout & Stripe webhook service',
+      private: true,
+      html_url: 'https://github.com/acme/payments-service',
+      default_branch: 'main',
+      allowedPrincipals: ['role:owner', 'role:admin'],
+    };
+    const pr = {
+      id: 77,
+      number: 18,
+      title: 'Increase Stripe webhook timeout to 15s',
+      body: 'Fixes EU timeout spikes under load.',
+      state: 'open',
+      html_url: 'https://github.com/acme/payments-service/pull/18',
+      user: { login: 'alice' },
+    };
+
+    const normRepo = normalizeGitHubRepository(repo, '# Payments', 'org-1');
+    expect(normRepo.provider).toBe('github');
+    expect(normRepo.visibility).toBe('restricted');
+
+    const normPr = normalizeGitHubPullRequest(repo, pr, 'org-1');
+    expect(normPr.externalId).toBe('gh:acme/payments-service#18');
+    expect(normPr.allowedPrincipals).toEqual(['role:owner', 'role:admin']);
+  });
+});

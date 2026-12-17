@@ -148,7 +148,7 @@ describe('Milestone 3: Grounded AI Analysis, Citations, Abstention & Injection D
     const citedRefs = (msg.citations as Array<{ sourceRef: string }>).map((c) => c.sourceRef);
     expect(citedRefs).toEqual(expect.arrayContaining(['PAY-11', 'PAY-12']));
     expect(msg.content).not.toContain('tok-123');
-    expect(msg.proposedActions[0]?.toolName).toBe('jira_create_issue');
+    expect(msg.proposedActions[0]?.toolName).toBe('jira.create_issue');
 
     // 2. Unrelated question with no evidence abstains cleanly
     const noEvidence = await request(app)

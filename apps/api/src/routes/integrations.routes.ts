@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { decryptSecret, encryptSecret, generateOpaqueToken, hashToken } from '@orbitdesk/auth';
 import {
+  ConnectGitHubRequestSchema,
   ConnectGoogleDriveRequestSchema,
   ConnectJiraRequestSchema,
   ConnectSlackRequestSchema,
@@ -13,6 +14,7 @@ import {
   buildSuccessResponse,
 } from '@orbitdesk/contracts';
 import {
+  GitHubClient,
   GoogleDriveClient,
   JiraClient,
   SlackClient,
@@ -20,6 +22,8 @@ import {
   buildUserPrincipals,
   createPkcePair,
   normalizeDriveFile,
+  normalizeGitHubPullRequest,
+  normalizeGitHubRepository,
   normalizeSlackChannel,
   retrieveAuthorizedContext,
   type EmbeddingProvider,
@@ -61,6 +65,7 @@ export function createIntegrationsRouter(deps: IntegrationsRouterDeps): Router {
   const jiraClient = new JiraClient({ allowPrivateForTest: deps.allowPrivateForTest });
   const slackClient = new SlackClient({ allowPrivateForTest: deps.allowPrivateForTest });
   const driveClient = new GoogleDriveClient({ allowPrivateForTest: deps.allowPrivateForTest });
+  const githubClient = new GitHubClient({ allowPrivateForTest: deps.allowPrivateForTest });
 
   router.get(
     '/integrations',
@@ -797,6 +802,264 @@ export function createIntegrationsRouter(deps: IntegrationsRouterDeps): Router {
         });
 
         res.status(200).json(buildSuccessResponse({ passages }, req.requestId));
+      })().catch(next);
+    },
+  );
+
+  router.get(
+    '/integrations/jira/:connectionId/projects',
+    requireAuth,
+    requirePermission('integration:read'),
+    (req, res, next) => {
+      void (async () => {
+        const { connectionId } = ConnectionIdParamSchema.parse(req.params);
+        const { connection, credentials } = await loadAuthorizedConnection(deps.pool, {
+          organizationId: req.auth!.organizationId,
+          connectionId,
+          encryptionMasterKey: deps.encryptionMasterKey,
+        });
+        if (connection.provider !== 'jira') {
+          throw new AppError(400, 'VALIDATION_ERROR', 'Selected connection is not Jira');
+        }
+        const projects = await jiraClient.listProjects({
+          baseUrl: connection.base_url,
+          email: credentials.email,
+          apiToken: credentials.apiToken,
+          accessToken: credentials.accessToken,
+        });
+        res.status(200).json(buildSuccessResponse({ projects }, req.requestId));
+      })().catch(next);
+    },
+  );
+
+  router.get(
+    '/integrations/jira/:connectionId/issues/:issueKey',
+    requireAuth,
+    requirePermission('integration:read'),
+    (req, res, next) => {
+      void (async () => {
+        const { connectionId } = ConnectionIdParamSchema.parse(req.params);
+        const issueKey = z
+          .string()
+          .trim()
+          .regex(/^[A-Z][A-Z0-9_]+-\d+$/)
+          .parse(req.params.issueKey);
+        const { connection, credentials } = await loadAuthorizedConnection(deps.pool, {
+          organizationId: req.auth!.organizationId,
+          connectionId,
+          encryptionMasterKey: deps.encryptionMasterKey,
+        });
+        if (connection.provider !== 'jira') {
+          throw new AppError(400, 'VALIDATION_ERROR', 'Selected connection is not Jira');
+        }
+        const issue = await jiraClient.getIssue(
+          {
+            baseUrl: connection.base_url,
+            email: credentials.email,
+            apiToken: credentials.apiToken,
+            accessToken: credentials.accessToken,
+          },
+          issueKey,
+        );
+        res.status(200).json(buildSuccessResponse({ issue }, req.requestId));
+      })().catch(next);
+    },
+  );
+
+  router.post(
+    '/integrations/github/connect',
+    requireAuth,
+    requirePermission('integration:manage'),
+    (req, res, next) => {
+      void (async () => {
+        const input = ConnectGitHubRequestSchema.parse(req.body);
+        const parsedBase = assertSafeExternalUrl(input.baseUrl, {
+          allowPrivateForTest: deps.allowPrivateForTest,
+        });
+        const cleanBaseUrl = parsedBase.origin;
+
+        let ghUser;
+        try {
+          ghUser = await githubClient.getAuthenticatedUser({
+            baseUrl: cleanBaseUrl,
+            token: input.token,
+          });
+        } catch {
+          throw new AppError(400, 'VALIDATION_ERROR', 'Unable to verify GitHub token');
+        }
+
+        const encryptedCredentials = encryptSecret(
+          JSON.stringify({
+            token: input.token,
+            owner: input.owner,
+            repo: input.repo,
+          }),
+          deps.encryptionMasterKey,
+        );
+
+        const result = await deps.pool.query<{
+          id: string;
+          display_name: string;
+          base_url: string;
+        }>(
+          `
+          INSERT INTO integration_connections (
+            organization_id, provider, external_account_id, display_name, base_url,
+            encrypted_credentials, scopes_json, created_by
+          )
+          VALUES ($1, 'github', $2, $3, $4, $5, $6::jsonb, $7)
+          ON CONFLICT (organization_id, provider, external_account_id)
+          DO UPDATE SET
+            display_name = EXCLUDED.display_name,
+            base_url = EXCLUDED.base_url,
+            encrypted_credentials = EXCLUDED.encrypted_credentials,
+            status = 'active',
+            updated_at = NOW()
+          RETURNING id, display_name, base_url
+          `,
+          [
+            req.auth!.organizationId,
+            `${input.owner}/${input.repo}`,
+            input.displayName ?? `GitHub (${input.owner}/${input.repo})`,
+            cleanBaseUrl,
+            encryptedCredentials,
+            JSON.stringify(['repo', 'read:user']),
+            req.auth!.userId,
+          ],
+        );
+        const conn = result.rows[0]!;
+
+        await recordAuditEvent(deps.pool, {
+          organizationId: req.auth!.organizationId,
+          actorUserId: req.auth!.userId,
+          action: 'integration.github.connect',
+          resourceType: 'integration_connection',
+          resourceId: conn.id,
+          requestId: req.requestId,
+          metadata: { repo: `${input.owner}/${input.repo}`, login: ghUser.login },
+        });
+
+        res.status(201).json(
+          buildSuccessResponse(
+            {
+              connection: {
+                id: conn.id,
+                provider: 'github',
+                externalAccountId: `${input.owner}/${input.repo}`,
+                displayName: conn.display_name,
+                baseUrl: conn.base_url,
+                status: 'active',
+              },
+            },
+            req.requestId,
+          ),
+        );
+      })().catch(next);
+    },
+  );
+
+  router.post(
+    '/integrations/github/:connectionId/sync',
+    requireAuth,
+    requirePermission('integration:read'),
+    (req, res, next) => {
+      void (async () => {
+        const { connectionId } = ConnectionIdParamSchema.parse(req.params);
+        const { connection, credentials } = await loadAuthorizedConnection(deps.pool, {
+          organizationId: req.auth!.organizationId,
+          connectionId,
+          encryptionMasterKey: deps.encryptionMasterKey,
+        });
+        if (connection.provider !== 'github') {
+          throw new AppError(400, 'VALIDATION_ERROR', 'Selected connection is not GitHub');
+        }
+
+        const owner = credentials.owner ?? '';
+        const repoName = credentials.repo ?? '';
+        const authCfg = { baseUrl: connection.base_url, token: credentials.token ?? '' };
+
+        const [repo, prs, readme] = await Promise.all([
+          githubClient.getRepository(authCfg, owner, repoName),
+          githubClient.listPullRequests(authCfg, owner, repoName),
+          githubClient.getReadme(authCfg, owner, repoName),
+        ]);
+
+        const items: NormalizedExternalItem[] = [
+          normalizeGitHubRepository(repo, readme, req.auth!.organizationId),
+          ...prs.map((pr) => normalizeGitHubPullRequest(repo, pr, req.auth!.organizationId)),
+        ];
+
+        const stats = await upsertNormalizedItems(deps.pool, {
+          organizationId: req.auth!.organizationId,
+          connectionId: connection.id,
+          items,
+          embeddingProvider: deps.embeddingProvider,
+        });
+
+        await recordAuditEvent(deps.pool, {
+          organizationId: req.auth!.organizationId,
+          actorUserId: req.auth!.userId,
+          action: 'integration.github.sync',
+          resourceType: 'integration_connection',
+          resourceId: connection.id,
+          requestId: req.requestId,
+          metadata: stats,
+        });
+
+        res
+          .status(200)
+          .json(buildSuccessResponse({ connectionId: connection.id, ...stats }, req.requestId));
+      })().catch(next);
+    },
+  );
+
+  router.get(
+    '/knowledge/status',
+    requireAuth,
+    requirePermission('integration:read'),
+    (req, res, next) => {
+      void (async () => {
+        const [itemCounts, chunkCounts, connections] = await Promise.all([
+          deps.pool.query<{ provider: string; count: string }>(
+            `SELECT provider, COUNT(*)::text AS count FROM external_items WHERE organization_id = $1 GROUP BY provider`,
+            [req.auth!.organizationId],
+          ),
+          deps.pool.query<{ provider: string; count: string }>(
+            `SELECT provider, COUNT(*)::text AS count FROM knowledge_chunks WHERE organization_id = $1 GROUP BY provider`,
+            [req.auth!.organizationId],
+          ),
+          deps.pool.query<{
+            id: string;
+            provider: string;
+            display_name: string;
+            status: string;
+            last_synced_at: Date | null;
+          }>(
+            `SELECT id, provider, display_name, status, last_synced_at FROM integration_connections WHERE organization_id = $1 ORDER BY created_at DESC`,
+            [req.auth!.organizationId],
+          ),
+        ]);
+
+        res.status(200).json(
+          buildSuccessResponse(
+            {
+              itemsByProvider: Object.fromEntries(
+                itemCounts.rows.map((r) => [r.provider, Number(r.count)]),
+              ),
+              chunksByProvider: Object.fromEntries(
+                chunkCounts.rows.map((r) => [r.provider, Number(r.count)]),
+              ),
+              connections: connections.rows.map((c) => ({
+                id: c.id,
+                provider: c.provider,
+                displayName: c.display_name,
+                status: c.status,
+                lastSyncedAt: c.last_synced_at ? c.last_synced_at.toISOString() : null,
+              })),
+            },
+            req.requestId,
+          ),
+        );
       })().catch(next);
     },
   );

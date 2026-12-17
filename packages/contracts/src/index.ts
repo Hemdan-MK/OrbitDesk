@@ -174,7 +174,7 @@ export function buildErrorResponse(
 
 /* ---------- Integration & Knowledge Contracts ---------- */
 
-export const IntegrationProviderSchema = z.enum(['jira', 'slack', 'google_drive']);
+export const IntegrationProviderSchema = z.enum(['jira', 'slack', 'google_drive', 'github']);
 export type IntegrationProvider = z.infer<typeof IntegrationProviderSchema>;
 
 export const ConnectJiraRequestSchema = z.object({
@@ -273,3 +273,36 @@ export const ConnectGoogleDriveRequestSchema = z.object({
   accessToken: z.string().trim().min(1).max(2048),
   displayName: z.string().trim().min(1).max(120).optional(),
 });
+
+export const UpdateProfileRequestSchema = z.object({
+  displayName: z.string().trim().min(1).max(120),
+});
+
+export const UpdateOrganizationRequestSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+});
+
+export const UpdateMemberRoleRequestSchema = z.object({
+  role: z.enum(['owner', 'admin', 'manager', 'member']),
+});
+
+export const ConnectGitHubRequestSchema = z.object({
+  baseUrl: z.string().trim().url().max(512).default('https://api.github.com'),
+  token: z.string().trim().min(1).max(2048),
+  owner: z.string().trim().min(1).max(120),
+  repo: z.string().trim().min(1).max(120),
+  displayName: z.string().trim().min(1).max(120).optional(),
+});
+
+export const EvidenceReportSchema = z.object({
+  verifiedFacts: z.array(
+    z.object({
+      statement: z.string().min(1),
+      sourceRefs: z.array(z.string().min(1)),
+    }),
+  ),
+  inferences: z.array(z.string().min(1)),
+  recommendations: z.array(z.string().min(1)),
+  unknowns: z.array(z.string().min(1)),
+});
+export type EvidenceReport = z.infer<typeof EvidenceReportSchema>;

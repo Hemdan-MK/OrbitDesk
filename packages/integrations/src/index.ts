@@ -7,6 +7,15 @@ export {
   type EmbeddingProvider,
 } from './embeddings.js';
 export {
+  GitHubClient,
+  normalizeGitHubPullRequest,
+  normalizeGitHubRepository,
+  type GitHubAuthConfig,
+  type GitHubPullRequest,
+  type GitHubRepository,
+  type GitHubUser,
+} from './github.js';
+export {
   GoogleDriveClient,
   normalizeDriveFile,
   type GoogleDriveAuthConfig,

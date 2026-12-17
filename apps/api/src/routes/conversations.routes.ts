@@ -246,9 +246,11 @@ export function createConversationsRouter(deps: ConversationsRouterDeps): Router
               abstained,
               model,
               token_input,
-              token_output
+              token_output,
+              latency_ms,
+              estimated_cost_usd
             )
-            VALUES ($1, $2, 'assistant', $3, $4::jsonb, $5, $6, $7, $8)
+            VALUES ($1, $2, 'assistant', $3, $4::jsonb, $5, $6, $7, $8, $9, $10)
             RETURNING id, created_at
             `,
             [
@@ -260,6 +262,8 @@ export function createConversationsRouter(deps: ConversationsRouterDeps): Router
               aiResult.model,
               aiResult.tokenInput,
               aiResult.tokenOutput,
+              aiResult.latencyMs,
+              aiResult.estimatedCostUsd,
             ],
           );
 
@@ -322,12 +326,18 @@ export function createConversationsRouter(deps: ConversationsRouterDeps): Router
                   role: 'assistant',
                   content: aiResult.answer,
                   recurringThemes: aiResult.recurringThemes,
+                  verifiedFacts: aiResult.verifiedFacts,
+                  inferences: aiResult.inferences,
+                  recommendations: aiResult.recommendations,
+                  unknowns: aiResult.unknowns,
                   citations: aiResult.citations,
                   proposedActions: aiResult.proposedActions,
                   abstained: aiResult.abstained,
                   model: aiResult.model,
                   tokenInput: aiResult.tokenInput,
                   tokenOutput: aiResult.tokenOutput,
+                  latencyMs: aiResult.latencyMs,
+                  estimatedCostUsd: aiResult.estimatedCostUsd,
                   createdAt: msgRow.created_at.toISOString(),
                 },
               },

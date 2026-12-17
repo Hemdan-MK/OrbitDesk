@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import type { IntegrationProvider } from '@orbitdesk/contracts';
 import { assertSafeExternalUrl, type SsrfValidationOptions } from './ssrf.js';
 
 export interface JiraAuthConfig {
@@ -40,7 +41,7 @@ export interface JiraRawIssue {
 }
 
 export interface NormalizedExternalItem {
-  provider: 'jira' | 'slack' | 'google_drive';
+  provider: IntegrationProvider;
   itemType: string;
   externalId: string;
   title: string;
@@ -342,18 +343,70 @@ export class JiraClient {
     return { key: issueKey, updated: true };
   }
 
+  public async listProjects(
+    auth: JiraAuthConfig,
+  ): Promise<Array<{ id: string; key: string; name: string }>> {
+    const base = assertSafeExternalUrl(auth.baseUrl, this.ssrfOptions);
+    const endpoint = new URL('/rest/api/3/project/search', base);
+    const response = await this.fetchWithTimeout(endpoint.toString(), {
+      method: 'GET',
+      headers: {
+        authorization: buildAuthHeader(auth),
+        accept: 'application/json',
+      },
+    });
+    if (!response.ok) {
+      throw new Error(`Jira project list failed (${response.status})`);
+    }
+    const json = (await response.json()) as {
+      values?: Array<{ id: string; key: string; name: string }>;
+    };
+    return Array.isArray(json.values) ? json.values : [];
+  }
+
+  public async getIssue(auth: JiraAuthConfig, issueKey: string): Promise<JiraRawIssue> {
+    const base = assertSafeExternalUrl(auth.baseUrl, this.ssrfOptions);
+    const safeKey = encodeURIComponent(issueKey);
+    const endpoint = new URL(`/rest/api/3/issue/${safeKey}`, base);
+    const response = await this.fetchWithTimeout(endpoint.toString(), {
+      method: 'GET',
+      headers: {
+        authorization: buildAuthHeader(auth),
+        accept: 'application/json',
+      },
+    });
+    if (!response.ok) {
+      throw new Error(`Jira get issue failed (${response.status})`);
+    }
+    return (await response.json()) as JiraRawIssue;
+  }
+
   private async fetchWithTimeout(
     url: string,
     init: RequestInit,
     timeoutMs = 10_000,
+    maxRetries = 2,
   ): Promise<Response> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      return await fetch(url, { ...init, signal: controller.signal });
-    } finally {
-      clearTimeout(timer);
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { ...init, signal: controller.signal });
+        if ((res.status === 429 || res.status >= 500) && attempt < maxRetries) {
+          await new Promise((r) => setTimeout(r, 150 * Math.pow(2, attempt)));
+          continue;
+        }
+        return res;
+      } catch (error) {
+        lastError = error;
+        if (attempt === maxRetries) break;
+        await new Promise((r) => setTimeout(r, 150 * Math.pow(2, attempt)));
+      } finally {
+        clearTimeout(timer);
+      }
     }
+    throw lastError instanceof Error ? lastError : new Error('Jira request failed');
   }
 }
 
