@@ -10,7 +10,7 @@ OrbitDesk is an integration-first AI business workflow intelligence platform bui
 flowchart TB
   Web[React Web App] --> API[Express REST API]
   API --> Auth[Auth, RBAC & AES-256-GCM]
-  API --> Integrations[Jira / Slack / Google Drive]
+  API --> Integrations[Jira / Slack / Google Drive / GitHub]
   API --> AI[AI Orchestrator & MCP Registry]
   API --> Billing[Plans, Usage Ledger & Webhooks]
   API --> PG[(PostgreSQL + pgvector)]
@@ -27,15 +27,17 @@ flowchart TB
 apps/
   api/            # Express API (/api/v1/*, /health, /ready)
   worker/         # BullMQ durable workflow worker & health server
-  web/            # React + Vite multi-view SaaS workspace
+  web/            # React 19 + Vite + Tailwind + Router + TanStack Query workspace (13 routes)
 packages/
   contracts/      # Shared Zod schemas, envelopes, and API contracts
   config/         # Typed environment validation
   observability/  # Structured Pino logging, AsyncLocalStorage context & redaction
   auth/           # scrypt passwords, AES-256-GCM encryption, opaque tokens, RBAC
-  database/       # PostgreSQL pool, health checks, and 6 SQL migrations
-  integrations/   # SSRF-safe Jira/Slack/Drive clients, S3 storage, pgvector retrieval
-  ai/             # LLM providers, safety/citations, MCP tools, workflows, eval suite
+  database/       # PostgreSQL pool, health checks, and 7 SQL migrations
+  integrations/   # SSRF-safe Jira/Slack/Drive/GitHub clients, S3 storage, pgvector retrieval
+  ai/             # LLM providers, safety/citations, dot-MCP tools, workflows, eval suite
+e2e/
+  orbitdesk.spec.ts # Real-browser Playwright E2E vertical-slice suite
 scripts/
   seed-demo.ts    # Idempotent demo organization & user seed script
 ```
@@ -81,12 +83,23 @@ scripts/
    npm run dev:web
    ```
 
-6. Run formatting, linting, build, typecheck, unit/integration tests, and AI evaluations:
+6. Run formatting, linting, build, typecheck, unit/integration tests, AI evaluations, and real-browser Playwright E2E tests:
 
    ```bash
    npm run check
    npm run eval
+   npm run test:e2e
    ```
+
+## Frontend Routes (`apps/web`)
+
+The React 19 workspace (`React Router`, `TanStack Query`, `React Hook Form` + `Zod`, `Tailwind CSS`) exposes all 13 enterprise screens:
+
+- `/login` & `/register` — authentication and organization onboarding
+- `/`, `/onboarding` — operational KPI dashboard & guided checklist
+- `/assistant`, `/workflows`, `/approvals`, `/reports` — grounded Q&A, BullMQ triage runs, Approval Center, and Evidence-Backed Reports (`Verified Facts`, `Inferences`, `Recommendations`, `Unknowns`)
+- `/integrations`, `/knowledge` — Jira, Slack, Google Drive, and GitHub connection/sync management & retrieval search
+- `/settings/organization`, `/settings/profile`, `/settings/team`, `/billing`, `/audit` — tenant settings, team RBAC, quotas/billing, and audit logs
 
 ## Documentation
 

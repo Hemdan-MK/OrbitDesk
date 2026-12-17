@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 
@@ -15,6 +16,8 @@ function jsonResponse(data: unknown, status = 200) {
 
 describe('@orbitdesk/web App', () => {
   afterEach(() => {
+    cleanup();
+    window.sessionStorage.clear();
     vi.restoreAllMocks();
   });
 
@@ -48,7 +51,11 @@ describe('@orbitdesk/web App', () => {
       );
     });
 
-    render(<App apiBaseUrl="http://localhost:4000" />);
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <App apiBaseUrl="http://localhost:4000" />
+      </MemoryRouter>,
+    );
 
     expect(screen.getByText(/Checking API and infrastructure dependencies/i)).toBeInTheDocument();
 
@@ -98,7 +105,11 @@ describe('@orbitdesk/web App', () => {
       );
     });
 
-    render(<App apiBaseUrl="http://localhost:4000" />);
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <App apiBaseUrl="http://localhost:4000" />
+      </MemoryRouter>,
+    );
 
     await waitFor(() => {
       expect(screen.getByText('not_ready')).toBeInTheDocument();
@@ -112,7 +123,11 @@ describe('@orbitdesk/web App', () => {
       .spyOn(globalThis, 'fetch')
       .mockRejectedValue(new Error('Network connection refused'));
 
-    render(<App apiBaseUrl="http://localhost:4000" />);
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <App apiBaseUrl="http://localhost:4000" />
+      </MemoryRouter>,
+    );
 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent('Network connection refused');
@@ -124,8 +139,9 @@ describe('@orbitdesk/web App', () => {
     });
   });
 
-  it('signs in, displays pending workflow approval, and confirms tool execution', async () => {
+  it('signs in, navigates to Approval Center, and confirms tool execution', async () => {
     const confirmCalls: string[] = [];
+    const resumeCalls: string[] = [];
 
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
@@ -157,47 +173,42 @@ describe('@orbitdesk/web App', () => {
           activeOrganizationId: 'o1',
         });
       }
-      if (url.endsWith('/api/v1/integrations')) return jsonResponse({ connections: [] });
-      if (url.endsWith('/api/v1/integrations/jira/issues')) return jsonResponse({ issues: [] });
-      if (url.endsWith('/api/v1/billing/usage')) {
+      if (url.endsWith('/api/v1/dashboard/overview')) {
         return jsonResponse({
-          planCode: 'free',
-          limits: { aiRequestsPerMonth: 25, maxSeats: 3, maxStorageBytes: 52428800 },
-          usage: { aiRequests: 1, tokensInput: 40, tokensOutput: 20, workflowRuns: 1 },
-        });
-      }
-      if (url.endsWith('/api/v1/audit-events')) return jsonResponse({ events: [] });
-      if (url.endsWith('/api/v1/workflows')) {
-        return jsonResponse({
-          workflows: [
-            {
-              id: 'wf-11111111-1111-1111-1111-111111111111',
-              workflowType: 'jira_triage_and_followup',
-              status: 'awaiting_approval',
-              errorMessage: null,
-              createdAt: '2026-12-17T00:00:00.000Z',
-            },
-          ],
-        });
-      }
-      if (url.includes('/api/v1/workflows/wf-11111111')) {
-        if (url.endsWith('/resume')) return jsonResponse({ status: 'completed' });
-        return jsonResponse({
-          workflowRun: {
-            id: 'wf-11111111-1111-1111-1111-111111111111',
-            status: 'awaiting_approval',
-            summary: { answer: 'Webhook timeouts clustered across OPS-101.', citations: [] },
-            errorMessage: null,
+          connections: [{ provider: 'jira', status: 'connected', count: 1 }],
+          workflows: {
+            total: 1,
+            completed: 0,
+            failed: 0,
+            awaitingApproval: 1,
+            cancelled: 0,
+            completionRate: 0,
+            failureRate: 0,
           },
-          steps: [],
-          toolExecutions: [
+          pendingApprovals: 1,
+          aiMetrics: {
+            avgLatencyMs: 120,
+            estimatedCostUsd: 0.002,
+            monthlyAiRequests: 1,
+            monthlyAiLimit: 25,
+            planCode: 'free',
+          },
+          recentWorkflows: [],
+        });
+      }
+      if (url.endsWith('/api/v1/tool-executions')) {
+        return jsonResponse({
+          executions: [
             {
               id: 'exec-1',
-              toolName: 'jira_create_issue',
+              workflowRunId: 'wf-11111111-1111-1111-1111-111111111111',
+              toolName: 'jira.create_issue',
               input: { projectKey: 'OPS', summary: 'Fix webhook timeout' },
               output: null,
               status: 'pending_approval',
               confirmationStatus: 'pending',
+              expiresAt: '2026-12-18T00:00:00.000Z',
+              createdAt: '2026-12-17T00:00:00.000Z',
             },
           ],
         });
@@ -206,30 +217,137 @@ describe('@orbitdesk/web App', () => {
         confirmCalls.push('exec-1');
         return jsonResponse({ execution: { id: 'exec-1', status: 'succeeded' } });
       }
+      if (url.endsWith('/api/v1/workflows/wf-11111111-1111-1111-1111-111111111111/resume')) {
+        resumeCalls.push('wf-1');
+        return jsonResponse({
+          workflowRun: { id: 'wf-11111111-1111-1111-1111-111111111111', status: 'completed' },
+        });
+      }
       return jsonResponse({});
     });
 
-    render(<App apiBaseUrl="http://localhost:4000" />);
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <App apiBaseUrl="http://localhost:4000" />
+      </MemoryRouter>,
+    );
 
     await waitFor(() => {
       expect(screen.getByLabelText(/Email/i)).toBeInTheDocument();
     });
 
-    fireEvent.change(screen.getByLabelText(/Email/i), {
+    fireEvent.input(screen.getByLabelText(/Email/i), {
       target: { value: 'owner@orbitdesk.demo' },
     });
-    fireEvent.change(screen.getByLabelText(/Password/i), {
+    fireEvent.input(screen.getByLabelText(/Password/i), {
       target: { value: 'DemoPassword123!' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
     await waitFor(() => {
-      expect(screen.getByText('jira_create_issue')).toBeInTheDocument();
+      expect(screen.getAllByRole('link', { name: 'Approval Center' }).length).toBeGreaterThan(0);
+    });
+
+    fireEvent.click(screen.getAllByRole('link', { name: 'Approval Center' })[0]!);
+
+    await waitFor(() => {
+      expect(screen.getByText('jira.create_issue')).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole('button', { name: /Approve & Execute/i }));
     await waitFor(() => {
       expect(confirmCalls).toEqual(['exec-1']);
+      expect(resumeCalls).toEqual(['wf-1']);
     });
+  });
+
+  it('renders Evidence-Backed Reports distinguishing facts, inferences, recommendations, and unknowns', async () => {
+    window.sessionStorage.setItem(
+      'orbitdesk_session_v1',
+      JSON.stringify({
+        token: 'tok-ui',
+        user: { id: 'u1', email: 'owner@orbitdesk.demo', displayName: 'Demo Owner' },
+        activeOrganization: { id: 'o1', name: 'Acme Demo Org', slug: 'acme-demo', role: 'owner' },
+      }),
+    );
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/organizations')) {
+        return jsonResponse({
+          organizations: [{ id: 'o1', name: 'Acme Demo Org', slug: 'acme-demo', role: 'owner' }],
+          activeOrganizationId: 'o1',
+        });
+      }
+      if (url.endsWith('/api/v1/dashboard/overview')) {
+        return jsonResponse({
+          connections: [{ provider: 'jira', status: 'connected', count: 1 }],
+          workflows: {
+            total: 1,
+            completed: 1,
+            failed: 0,
+            awaitingApproval: 0,
+            cancelled: 0,
+            completionRate: 1,
+            failureRate: 0,
+          },
+          pendingApprovals: 0,
+          aiMetrics: {
+            avgLatencyMs: 90,
+            estimatedCostUsd: 0.001,
+            monthlyAiRequests: 2,
+            monthlyAiLimit: 25,
+            planCode: 'free',
+          },
+          recentWorkflows: [
+            {
+              id: 'wf-report-1',
+              workflowType: 'jira_triage_and_followup',
+              status: 'completed',
+              latencyMs: 90,
+              createdAt: '2026-12-17T00:00:00.000Z',
+              summary: {
+                answer: 'Webhook timeouts clustered across OPS-101 and OPS-102.',
+                verifiedFacts: [
+                  {
+                    statement: 'OPS-101 reports checkout webhook 504 timeout.',
+                    sourceRefs: ['OPS-101'],
+                  },
+                ],
+                inferences: ['Upstream payment webhook worker pool is saturated.'],
+                recommendations: ['Implement dead-letter retry queue in OPS.'],
+                unknowns: ['Peak gateway latency histogram is unavailable.'],
+                citations: [
+                  {
+                    sourceRef: 'OPS-101',
+                    provider: 'jira',
+                    title: 'Checkout webhook timeout',
+                    url: 'https://example.atlassian.net/browse/OPS-101',
+                    excerpt: 'Webhook 504 error',
+                  },
+                ],
+              },
+            },
+          ],
+        });
+      }
+      return jsonResponse({});
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/reports']}>
+        <App apiBaseUrl="http://localhost:4000" />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Evidence-Backed Reports' })).toBeInTheDocument();
+      expect(screen.getByText('Verified Facts')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('Inferences')).toBeInTheDocument();
+    expect(screen.getByText('Recommendations')).toBeInTheDocument();
+    expect(screen.getByText('Unknowns')).toBeInTheDocument();
+    expect(screen.getByText(/OPS-101 reports checkout webhook 504 timeout/i)).toBeInTheDocument();
   });
 });

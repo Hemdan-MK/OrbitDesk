@@ -17,6 +17,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "npm run test --workspace=@orbitdesk/contracts && npm run test --workspace=@orbitdesk/config && npm run test --workspace=@orbitdesk/observability && npm run test --workspace=@orbitdesk/auth && npm run test --workspace=@orbitdesk/database && npm run test --workspace=@orbitdesk/integrations && npm run test --workspace=@orbitdesk/ai && npm run test --workspace=@orbitdesk/api && npm run test --workspace=@orbitdesk/worker && npm run test --workspace=@orbitdesk/web",
+    "test:e2e": "playwright test",
     "check": "npm run format:check && npm run lint && npm run build && npm run typecheck && npm test",
     "eval": "npm run eval --workspace=@orbitdesk/ai",
     "dev:api": "npm run dev --workspace=@orbitdesk/api",
@@ -27,12 +28,12 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",
+    "@playwright/test": "^1.51.1",
     "@types/node": "^22.13.10",
     "eslint": "^9.22.0",
     "eslint-config-prettier": "^10.1.1",
     "eslint-plugin-react-hooks": "^5.2.0",
     "prettier": "^3.5.3",
-    "tsx": "^4.19.3",
     "typescript": "^5.8.2",
     "typescript-eslint": "^8.26.1",
     "vitest": "^3.0.9"

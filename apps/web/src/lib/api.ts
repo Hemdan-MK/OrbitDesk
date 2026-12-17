@@ -5,7 +5,9 @@ import {
   createSuccessResponseSchema,
   type AuditEvent,
   type Citation,
+  type EvidenceReport,
   type HealthResponse,
+  type IntegrationProvider,
   type OrgRole,
   type ReadinessResponse,
 } from '@orbitdesk/contracts';
@@ -29,9 +31,28 @@ export interface OrganizationSummary {
   role: OrgRole;
 }
 
+export interface OrgMember {
+  userId: string;
+  email: string;
+  displayName: string;
+  role: OrgRole;
+  status: string;
+  joinedAt: string;
+}
+
+export interface OrgInvitation {
+  id: string;
+  email: string;
+  role: string;
+  expiresAt: string;
+  acceptedAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
 export interface IntegrationConnectionSummary {
   id: string;
-  provider: 'jira' | 'slack' | 'google_drive';
+  provider: IntegrationProvider;
   externalAccountId: string;
   displayName: string;
   baseUrl: string;
@@ -49,33 +70,65 @@ export interface JiraIssueItem {
   visibility: string;
 }
 
+export interface KnowledgeStatus {
+  itemsByProvider: Record<string, number>;
+  chunksByProvider: Record<string, number>;
+  connections: Array<{
+    id: string;
+    provider: string;
+    displayName: string;
+    status: string;
+    lastSyncedAt: string | null;
+  }>;
+}
+
+export interface KnowledgePassage {
+  chunkId: string;
+  provider: IntegrationProvider;
+  sourceRef: string;
+  title: string;
+  content: string;
+  url: string | null;
+  score: number;
+}
+
 export interface WorkflowSummary {
   id: string;
   workflowType: string;
   status: string;
   errorMessage: string | null;
+  latencyMs: number | null;
   createdAt: string;
 }
 
 export interface ToolExecutionSummary {
   id: string;
+  workflowRunId: string | null;
   toolName: string;
   input: Record<string, unknown>;
   output: unknown;
   status: string;
   confirmationStatus: string;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export interface WorkflowReportSummary extends Partial<EvidenceReport> {
+  answer?: string;
+  citations?: Citation[];
+  recurringThemes?: Array<{ theme: string; count: number; sourceRefs: string[] }>;
 }
 
 export interface WorkflowDetail {
   workflowRun: {
     id: string;
+    workflowType: string;
     status: string;
-    summary: {
-      answer?: string;
-      citations?: Citation[];
-      recurringThemes?: Array<{ theme: string; count: number; sourceRefs: string[] }>;
-    } | null;
+    summary: WorkflowReportSummary | null;
     errorMessage: string | null;
+    latencyMs: number | null;
+    cancelledAt: string | null;
+    createdAt: string;
   };
   steps: Array<{
     stepName: string;
@@ -87,18 +140,49 @@ export interface WorkflowDetail {
   toolExecutions: ToolExecutionSummary[];
 }
 
-export interface AssistantReply {
+export interface AssistantReply extends EvidenceReport {
   id: string;
   content: string;
   citations: Citation[];
   abstained: boolean;
   model: string;
+  latencyMs?: number;
+  estimatedCostUsd?: number;
 }
 
 export interface BillingSnapshot {
   planCode: string;
   limits: { aiRequestsPerMonth: number; maxSeats: number; maxStorageBytes: number };
   usage: { aiRequests: number; tokensInput: number; tokensOutput: number; workflowRuns: number };
+}
+
+export interface DashboardOverview {
+  connections: Array<{ provider: string; status: string; count: number }>;
+  workflows: {
+    total: number;
+    completed: number;
+    failed: number;
+    awaitingApproval: number;
+    cancelled: number;
+    completionRate: number;
+    failureRate: number;
+  };
+  pendingApprovals: number;
+  aiMetrics: {
+    avgLatencyMs: number;
+    estimatedCostUsd: number;
+    monthlyAiRequests: number;
+    monthlyAiLimit: number;
+    planCode: string;
+  };
+  recentWorkflows: Array<{
+    id: string;
+    workflowType: string;
+    status: string;
+    summary: WorkflowReportSummary | null;
+    latencyMs: number | null;
+    createdAt: string;
+  }>;
 }
 
 const HealthSuccessSchema = createSuccessResponseSchema(HealthResponseSchema);
@@ -132,9 +216,6 @@ async function apiRequest<T>(
   return json.data;
 }
 
-/**
- * Fetches and validates API liveness and dependency readiness from OrbitDesk API.
- */
 export async function fetchSystemStatus(
   baseUrl: string,
   timeoutMs = 4000,
@@ -183,139 +264,288 @@ export async function fetchSystemStatus(
   }
 }
 
-export async function loginUser(
-  baseUrl: string,
-  payload: { email: string; password: string },
-): Promise<AuthSession> {
-  return apiRequest<AuthSession>(baseUrl, '/api/v1/auth/login', {
-    method: 'POST',
-    body: payload,
-  });
+export function loginUser(baseUrl: string, payload: { email: string; password: string }) {
+  return apiRequest<AuthSession>(baseUrl, '/api/v1/auth/login', { method: 'POST', body: payload });
 }
 
-export async function registerUser(
+export function registerUser(
   baseUrl: string,
   payload: { email: string; password: string; displayName: string; organizationName: string },
-): Promise<AuthSession> {
+) {
   return apiRequest<AuthSession>(baseUrl, '/api/v1/auth/register', {
     method: 'POST',
     body: payload,
   });
 }
 
-export async function logoutUser(baseUrl: string, token: string): Promise<void> {
-  await apiRequest(baseUrl, '/api/v1/auth/logout', { method: 'POST', token });
+export function logoutUser(baseUrl: string, token: string) {
+  return apiRequest(baseUrl, '/api/v1/auth/logout', { method: 'POST', token });
 }
 
-export async function fetchOrganizations(
-  baseUrl: string,
-  token: string,
-): Promise<{ organizations: OrganizationSummary[]; activeOrganizationId: string }> {
-  return apiRequest(baseUrl, '/api/v1/organizations', { token });
+export function updateProfile(baseUrl: string, token: string, displayName: string) {
+  return apiRequest<{ user: { id: string; email: string; displayName: string } }>(
+    baseUrl,
+    '/api/v1/me',
+    { method: 'PATCH', token, body: { displayName } },
+  );
 }
 
-export async function switchOrganization(
+export function fetchOrganizations(baseUrl: string, token: string) {
+  return apiRequest<{ organizations: OrganizationSummary[]; activeOrganizationId: string }>(
+    baseUrl,
+    '/api/v1/organizations',
+    { token },
+  );
+}
+
+export function createOrganization(baseUrl: string, token: string, name: string) {
+  return apiRequest<{ organization: OrganizationSummary }>(baseUrl, '/api/v1/organizations', {
+    method: 'POST',
+    token,
+    body: { name },
+  });
+}
+
+export function updateOrganization(
   baseUrl: string,
   token: string,
   organizationId: string,
-): Promise<{ activeOrganization: OrganizationSummary }> {
-  return apiRequest(baseUrl, `/api/v1/organizations/${organizationId}/switch`, {
-    method: 'POST',
+  name: string,
+) {
+  return apiRequest<{ organization: { id: string; name: string; slug: string } }>(
+    baseUrl,
+    `/api/v1/organizations/${organizationId}`,
+    { method: 'PATCH', token, body: { name } },
+  );
+}
+
+export function switchOrganization(baseUrl: string, token: string, organizationId: string) {
+  return apiRequest<{ activeOrganization: OrganizationSummary }>(
+    baseUrl,
+    `/api/v1/organizations/${organizationId}/switch`,
+    { method: 'POST', token },
+  );
+}
+
+export function fetchMembers(baseUrl: string, token: string, organizationId: string) {
+  return apiRequest<{ members: OrgMember[] }>(
+    baseUrl,
+    `/api/v1/organizations/${organizationId}/members`,
+    { token },
+  );
+}
+
+export function updateMemberRole(
+  baseUrl: string,
+  token: string,
+  organizationId: string,
+  userId: string,
+  role: OrgRole,
+) {
+  return apiRequest(baseUrl, `/api/v1/organizations/${organizationId}/members/${userId}`, {
+    method: 'PATCH',
+    token,
+    body: { role },
+  });
+}
+
+export function suspendMember(
+  baseUrl: string,
+  token: string,
+  organizationId: string,
+  userId: string,
+) {
+  return apiRequest(baseUrl, `/api/v1/organizations/${organizationId}/members/${userId}`, {
+    method: 'DELETE',
     token,
   });
 }
 
-export async function fetchIntegrations(
-  baseUrl: string,
-  token: string,
-): Promise<{ connections: IntegrationConnectionSummary[] }> {
-  return apiRequest(baseUrl, '/api/v1/integrations', { token });
+export function fetchInvitations(baseUrl: string, token: string, organizationId: string) {
+  return apiRequest<{ invitations: OrgInvitation[] }>(
+    baseUrl,
+    `/api/v1/organizations/${organizationId}/invitations`,
+    { token },
+  );
 }
 
-export async function connectJira(
+export function createInvitation(
+  baseUrl: string,
+  token: string,
+  organizationId: string,
+  payload: { email: string; role: 'admin' | 'manager' | 'member' },
+) {
+  return apiRequest<{ invitation: OrgInvitation; inviteToken: string }>(
+    baseUrl,
+    `/api/v1/organizations/${organizationId}/invitations`,
+    { method: 'POST', token, body: payload },
+  );
+}
+
+export function revokeInvitation(
+  baseUrl: string,
+  token: string,
+  organizationId: string,
+  invitationId: string,
+) {
+  return apiRequest(
+    baseUrl,
+    `/api/v1/organizations/${organizationId}/invitations/${invitationId}`,
+    { method: 'DELETE', token },
+  );
+}
+
+export function acceptInvitation(baseUrl: string, token: string, inviteToken: string) {
+  return apiRequest<{ organizationId: string; role: OrgRole }>(
+    baseUrl,
+    '/api/v1/invitations/accept',
+    { method: 'POST', token, body: { token: inviteToken } },
+  );
+}
+
+export function fetchDashboardOverview(baseUrl: string, token: string) {
+  return apiRequest<DashboardOverview>(baseUrl, '/api/v1/dashboard/overview', { token });
+}
+
+export function fetchIntegrations(baseUrl: string, token: string) {
+  return apiRequest<{ connections: IntegrationConnectionSummary[] }>(
+    baseUrl,
+    '/api/v1/integrations',
+    { token },
+  );
+}
+
+export function connectJira(
   baseUrl: string,
   token: string,
   payload: { baseUrl: string; email: string; apiToken: string; displayName?: string },
-): Promise<void> {
-  await apiRequest(baseUrl, '/api/v1/integrations/jira/connect', {
+) {
+  return apiRequest(baseUrl, '/api/v1/integrations/jira/connect', {
     method: 'POST',
     token,
     body: payload,
   });
 }
 
-export async function syncConnection(
+export function connectSlack(
   baseUrl: string,
   token: string,
-  provider: 'jira' | 'slack' | 'google_drive',
-  connectionId: string,
-): Promise<void> {
-  const slug = provider === 'google_drive' ? 'google-drive' : provider;
-  await apiRequest(baseUrl, `/api/v1/integrations/${slug}/${connectionId}/sync`, {
+  payload: { baseUrl: string; botToken: string; displayName?: string },
+) {
+  return apiRequest(baseUrl, '/api/v1/integrations/slack/connect', {
     method: 'POST',
     token,
-    body: {},
+    body: payload,
   });
 }
 
-export async function fetchJiraIssues(
+export function connectGoogleDrive(
   baseUrl: string,
   token: string,
-): Promise<{ issues: JiraIssueItem[] }> {
-  return apiRequest(baseUrl, '/api/v1/integrations/jira/issues', { token });
+  payload: { baseUrl: string; accessToken: string; displayName?: string },
+) {
+  return apiRequest(baseUrl, '/api/v1/integrations/google-drive/connect', {
+    method: 'POST',
+    token,
+    body: payload,
+  });
 }
 
-export async function fetchWorkflows(
+export function connectGitHub(
   baseUrl: string,
   token: string,
-): Promise<{ workflows: WorkflowSummary[] }> {
-  return apiRequest(baseUrl, '/api/v1/workflows', { token });
+  payload: { baseUrl: string; token: string; owner: string; repo: string; displayName?: string },
+) {
+  return apiRequest(baseUrl, '/api/v1/integrations/github/connect', {
+    method: 'POST',
+    token,
+    body: payload,
+  });
 }
 
-export async function fetchWorkflowDetail(
+export function syncConnection(
   baseUrl: string,
   token: string,
-  runId: string,
-): Promise<WorkflowDetail> {
-  return apiRequest(baseUrl, `/api/v1/workflows/${runId}`, { token });
+  provider: IntegrationProvider,
+  connectionId: string,
+) {
+  const slug = provider === 'google_drive' ? 'google-drive' : provider;
+  return apiRequest<{ connectionId: string; syncedCount: number; chunkCount: number }>(
+    baseUrl,
+    `/api/v1/integrations/${slug}/${connectionId}/sync`,
+    { method: 'POST', token, body: {} },
+  );
 }
 
-export async function startJiraTriage(
+export function deleteConnection(baseUrl: string, token: string, connectionId: string) {
+  return apiRequest(baseUrl, `/api/v1/integrations/${connectionId}`, {
+    method: 'DELETE',
+    token,
+  });
+}
+
+export function fetchJiraIssues(baseUrl: string, token: string) {
+  return apiRequest<{ issues: JiraIssueItem[] }>(baseUrl, '/api/v1/integrations/jira/issues', {
+    token,
+  });
+}
+
+export function fetchKnowledgeStatus(baseUrl: string, token: string) {
+  return apiRequest<KnowledgeStatus>(baseUrl, '/api/v1/knowledge/status', { token });
+}
+
+export function searchKnowledge(
   baseUrl: string,
   token: string,
-  projectKey: string,
-): Promise<{ workflowRun: WorkflowSummary }> {
-  return apiRequest(baseUrl, '/api/v1/workflows/jira-triage', {
+  query: string,
+  providers?: IntegrationProvider[],
+) {
+  return apiRequest<{ passages: KnowledgePassage[] }>(baseUrl, '/api/v1/knowledge/search', {
+    method: 'POST',
+    token,
+    body: { query, ...(providers && providers.length > 0 ? { providers } : {}) },
+  });
+}
+
+export function fetchWorkflows(baseUrl: string, token: string) {
+  return apiRequest<{ workflows: WorkflowSummary[] }>(baseUrl, '/api/v1/workflows', { token });
+}
+
+export function fetchWorkflowDetail(baseUrl: string, token: string, runId: string) {
+  return apiRequest<WorkflowDetail>(baseUrl, `/api/v1/workflows/${runId}`, { token });
+}
+
+export function startJiraTriage(baseUrl: string, token: string, projectKey: string) {
+  return apiRequest<{ workflowRun: WorkflowSummary }>(baseUrl, '/api/v1/workflows/jira-triage', {
     method: 'POST',
     token,
     body: { projectKey },
   });
 }
 
-export async function confirmToolExecution(
-  baseUrl: string,
-  token: string,
-  executionId: string,
-): Promise<void> {
-  await apiRequest(baseUrl, `/api/v1/tool-executions/${executionId}/confirm`, {
+export function resumeWorkflow(baseUrl: string, token: string, runId: string) {
+  return apiRequest(baseUrl, `/api/v1/workflows/${runId}/resume`, { method: 'POST', token });
+}
+
+export function cancelWorkflow(baseUrl: string, token: string, runId: string) {
+  return apiRequest(baseUrl, `/api/v1/workflows/${runId}/cancel`, { method: 'POST', token });
+}
+
+export function fetchToolExecutions(baseUrl: string, token: string) {
+  return apiRequest<{ executions: ToolExecutionSummary[] }>(baseUrl, '/api/v1/tool-executions', {
+    token,
+  });
+}
+
+export function confirmToolExecution(baseUrl: string, token: string, executionId: string) {
+  return apiRequest(baseUrl, `/api/v1/tool-executions/${executionId}/confirm`, {
     method: 'POST',
     token,
   });
 }
 
-export async function rejectToolExecution(
-  baseUrl: string,
-  token: string,
-  executionId: string,
-): Promise<void> {
-  await apiRequest(baseUrl, `/api/v1/tool-executions/${executionId}/reject`, {
-    method: 'POST',
-    token,
-  });
-}
-
-export async function resumeWorkflow(baseUrl: string, token: string, runId: string): Promise<void> {
-  await apiRequest(baseUrl, `/api/v1/workflows/${runId}/resume`, {
+export function rejectToolExecution(baseUrl: string, token: string, executionId: string) {
+  return apiRequest(baseUrl, `/api/v1/tool-executions/${executionId}/reject`, {
     method: 'POST',
     token,
   });
@@ -325,15 +555,12 @@ export async function askAssistant(
   baseUrl: string,
   token: string,
   question: string,
+  providers?: IntegrationProvider[],
 ): Promise<AssistantReply> {
   const conv = await apiRequest<{ conversation: { id: string } }>(
     baseUrl,
     '/api/v1/conversations',
-    {
-      method: 'POST',
-      token,
-      body: { title: question.slice(0, 60) },
-    },
+    { method: 'POST', token, body: { title: question.slice(0, 60) } },
   );
   const res = await apiRequest<{ message: AssistantReply }>(
     baseUrl,
@@ -341,22 +568,28 @@ export async function askAssistant(
     {
       method: 'POST',
       token,
-      body: { content: question },
+      body: { content: question, ...(providers && providers.length > 0 ? { providers } : {}) },
     },
   );
   return res.message;
 }
 
-export async function fetchBillingSnapshot(
-  baseUrl: string,
-  token: string,
-): Promise<BillingSnapshot> {
-  return apiRequest(baseUrl, '/api/v1/billing/usage', { token });
+export function fetchBillingSnapshot(baseUrl: string, token: string) {
+  return apiRequest<BillingSnapshot>(baseUrl, '/api/v1/billing/usage', { token });
 }
 
-export async function fetchAuditEvents(
-  baseUrl: string,
-  token: string,
-): Promise<{ events: AuditEvent[] }> {
-  return apiRequest(baseUrl, '/api/v1/audit-events', { token });
+export function initiateCheckout(baseUrl: string, token: string, planCode: 'free' | 'pro') {
+  return apiRequest<{ checkoutSessionId: string; targetPlanCode: string; status: string }>(
+    baseUrl,
+    '/api/v1/billing/checkout',
+    { method: 'POST', token, body: { planCode } },
+  );
+}
+
+export function cancelSubscription(baseUrl: string, token: string) {
+  return apiRequest(baseUrl, '/api/v1/billing/cancel', { method: 'POST', token });
+}
+
+export function fetchAuditEvents(baseUrl: string, token: string) {
+  return apiRequest<{ events: AuditEvent[] }>(baseUrl, '/api/v1/audit-events', { token });
 }
