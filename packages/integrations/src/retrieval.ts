@@ -119,7 +119,9 @@ export async function retrieveAuthorizedContext(
       }
     }
     const lexicalScore = queryTerms.length > 0 ? matches / queryTerms.length : 0;
-    const combined = Number((Number(row.cosine_score) * 0.5 + lexicalScore * 0.5).toFixed(4));
+    const cosine = Number(row.cosine_score);
+    const semanticWeight = queryTerms.length > 0 && matches === 0 && cosine < 0.45 ? 0.2 : 0.5;
+    const combined = Number((cosine * semanticWeight + lexicalScore * 0.5).toFixed(4));
 
     return {
       chunkId: row.chunk_id,

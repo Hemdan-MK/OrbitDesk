@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@orbitdesk/ai": "*",
     "@orbitdesk/auth": "*",
     "@orbitdesk/config": "*",
     "@orbitdesk/contracts": "*",

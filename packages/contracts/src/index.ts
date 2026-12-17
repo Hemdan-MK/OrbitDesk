@@ -213,3 +213,23 @@ export const KnowledgeSearchRequestSchema = z.object({
   limit: z.coerce.number().int().min(1).max(25).default(8),
 });
 export type KnowledgeSearchRequest = z.infer<typeof KnowledgeSearchRequestSchema>;
+
+/* ---------- Assistant & Grounded Citation Contracts ---------- */
+
+export const CitationSchema = z.object({
+  sourceRef: z.string().min(1),
+  provider: IntegrationProviderSchema,
+  title: z.string().min(1),
+  excerpt: z.string().min(1),
+  url: z.string().nullable().optional(),
+});
+export type Citation = z.infer<typeof CitationSchema>;
+
+export const CreateConversationRequestSchema = z.object({
+  title: z.string().trim().min(1).max(160).default('New Workflow Conversation'),
+});
+
+export const SendMessageRequestSchema = z.object({
+  content: z.string().trim().min(1).max(4000),
+  providers: z.array(IntegrationProviderSchema).optional(),
+});

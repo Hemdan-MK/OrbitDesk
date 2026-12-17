@@ -3,6 +3,11 @@ import express, { type Express, type Request, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import type { Pool } from 'pg';
+import {
+  DeterministicLocalLlmProvider,
+  OpenAICompatibleLlmProvider,
+  type LlmProvider,
+} from '@orbitdesk/ai';
 import type { ApiConfig } from '@orbitdesk/config';
 import {
   buildErrorResponse,
@@ -20,6 +25,7 @@ import { createErrorHandler, notFoundHandler } from './middleware/error-handler.
 import { createRequestContextMiddleware } from './middleware/request-context.js';
 import { createAuditRouter } from './routes/audit.routes.js';
 import { createAuthRouter } from './routes/auth.routes.js';
+import { createConversationsRouter } from './routes/conversations.routes.js';
 import { createIntegrationsRouter } from './routes/integrations.routes.js';
 import { createOrganizationsRouter } from './routes/organizations.routes.js';
 
@@ -32,11 +38,22 @@ export interface CreateAppOptions {
   pool?: Pool;
   encryptionMasterKey?: string;
   embeddingProvider?: EmbeddingProvider;
+  llmProvider?: LlmProvider;
   allowPrivateIntegrationUrlsForTest?: boolean;
   version?: string;
 }
 
 const DEFAULT_DEV_MASTER_KEY = 'orbitdesk-dev-only-encryption-master-key-do-not-use-in-prod';
+
+function resolveLlmProvider(config: CreateAppOptions['config']): LlmProvider {
+  if (config.LLM_PROVIDER === 'openai' && config.LLM_API_KEY) {
+    return new OpenAICompatibleLlmProvider({
+      apiKey: config.LLM_API_KEY,
+      model: config.LLM_MODEL,
+    });
+  }
+  return new DeterministicLocalLlmProvider();
+}
 
 /**
  * Creates the Express application with security headers, CORS, request context, and domain routers.
@@ -49,6 +66,7 @@ export function createApp(options: CreateAppOptions): Express {
   const encryptionMasterKey =
     options.encryptionMasterKey ?? options.config.ENCRYPTION_MASTER_KEY ?? DEFAULT_DEV_MASTER_KEY;
   const embeddingProvider = options.embeddingProvider ?? new DeterministicLocalEmbeddingProvider();
+  const llmProvider = options.llmProvider ?? resolveLlmProvider(options.config);
 
   app.disable('x-powered-by');
   app.use(helmet());
@@ -154,6 +172,13 @@ export function createApp(options: CreateAppOptions): Express {
         jiraOAuthClientSecret: options.config.JIRA_CLIENT_SECRET,
         jiraOAuthRedirectUri: options.config.JIRA_REDIRECT_URI,
         allowPrivateForTest: options.allowPrivateIntegrationUrlsForTest,
+      }),
+    );
+    v1Router.use(
+      createConversationsRouter({
+        pool: options.pool,
+        llmProvider,
+        embeddingProvider,
       }),
     );
   }
