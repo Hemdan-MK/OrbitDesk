@@ -3,7 +3,9 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { decryptSecret, encryptSecret, generateOpaqueToken, hashToken } from '@orbitdesk/auth';
 import {
+  ConnectGoogleDriveRequestSchema,
   ConnectJiraRequestSchema,
+  ConnectSlackRequestSchema,
   JiraIssuesQuerySchema,
   KnowledgeSearchRequestSchema,
   StartJiraOAuthRequestSchema,
@@ -11,17 +13,27 @@ import {
   buildSuccessResponse,
 } from '@orbitdesk/contracts';
 import {
+  GoogleDriveClient,
   JiraClient,
+  SlackClient,
   assertSafeExternalUrl,
   buildUserPrincipals,
   createPkcePair,
+  normalizeDriveFile,
+  normalizeSlackChannel,
   retrieveAuthorizedContext,
   type EmbeddingProvider,
+  type NormalizedExternalItem,
+  type ObjectStorageClient,
 } from '@orbitdesk/integrations';
 import { AppError } from '../errors.js';
 import { createAuthMiddleware, requirePermission } from '../middleware/auth.js';
 import { recordAuditEvent } from '../services/audit.service.js';
-import { syncJiraConnection } from '../services/jira-sync.service.js';
+import {
+  loadAuthorizedConnection,
+  syncJiraConnection,
+  upsertNormalizedItems,
+} from '../services/jira-sync.service.js';
 
 const ConnectionIdParamSchema = z.object({
   connectionId: z.string().uuid(),
@@ -36,6 +48,7 @@ export interface IntegrationsRouterDeps {
   pool: Pool;
   encryptionMasterKey: string;
   embeddingProvider: EmbeddingProvider;
+  objectStorage?: ObjectStorageClient;
   jiraOAuthClientId?: string;
   jiraOAuthClientSecret?: string;
   jiraOAuthRedirectUri?: string;
@@ -46,6 +59,8 @@ export function createIntegrationsRouter(deps: IntegrationsRouterDeps): Router {
   const router = Router();
   const requireAuth = createAuthMiddleware(deps.pool);
   const jiraClient = new JiraClient({ allowPrivateForTest: deps.allowPrivateForTest });
+  const slackClient = new SlackClient({ allowPrivateForTest: deps.allowPrivateForTest });
+  const driveClient = new GoogleDriveClient({ allowPrivateForTest: deps.allowPrivateForTest });
 
   router.get(
     '/integrations',
@@ -385,6 +400,302 @@ export function createIntegrationsRouter(deps: IntegrationsRouterDeps): Router {
     },
   );
 
+  router.post(
+    '/integrations/slack/connect',
+    requireAuth,
+    requirePermission('integration:manage'),
+    (req, res, next) => {
+      void (async () => {
+        const input = ConnectSlackRequestSchema.parse(req.body);
+        const parsedBase = assertSafeExternalUrl(input.baseUrl, {
+          allowPrivateForTest: deps.allowPrivateForTest,
+        });
+        const cleanBaseUrl = parsedBase.origin;
+
+        let authInfo;
+        try {
+          authInfo = await slackClient.authTest({
+            baseUrl: cleanBaseUrl,
+            botToken: input.botToken,
+          });
+        } catch {
+          throw new AppError(400, 'VALIDATION_ERROR', 'Unable to verify Slack bot token');
+        }
+
+        const encryptedCredentials = encryptSecret(
+          JSON.stringify({ botToken: input.botToken }),
+          deps.encryptionMasterKey,
+        );
+
+        const result = await deps.pool.query<{
+          id: string;
+          display_name: string;
+          base_url: string;
+        }>(
+          `
+          INSERT INTO integration_connections (
+            organization_id, provider, external_account_id, display_name, base_url,
+            encrypted_credentials, scopes_json, created_by
+          )
+          VALUES ($1, 'slack', $2, $3, $4, $5, $6::jsonb, $7)
+          ON CONFLICT (organization_id, provider, external_account_id)
+          DO UPDATE SET
+            display_name = EXCLUDED.display_name,
+            base_url = EXCLUDED.base_url,
+            encrypted_credentials = EXCLUDED.encrypted_credentials,
+            status = 'active',
+            updated_at = NOW()
+          RETURNING id, display_name, base_url
+          `,
+          [
+            req.auth!.organizationId,
+            authInfo.teamId,
+            input.displayName ?? `Slack (${authInfo.team})`,
+            cleanBaseUrl,
+            encryptedCredentials,
+            JSON.stringify(['channels:history', 'groups:history']),
+            req.auth!.userId,
+          ],
+        );
+        const conn = result.rows[0]!;
+
+        await recordAuditEvent(deps.pool, {
+          organizationId: req.auth!.organizationId,
+          actorUserId: req.auth!.userId,
+          action: 'integration.slack.connect',
+          resourceType: 'integration_connection',
+          resourceId: conn.id,
+          requestId: req.requestId,
+          metadata: { teamId: authInfo.teamId },
+        });
+
+        res.status(201).json(
+          buildSuccessResponse(
+            {
+              connection: {
+                id: conn.id,
+                provider: 'slack',
+                externalAccountId: authInfo.teamId,
+                displayName: conn.display_name,
+                baseUrl: conn.base_url,
+                status: 'active',
+              },
+            },
+            req.requestId,
+          ),
+        );
+      })().catch(next);
+    },
+  );
+
+  router.post(
+    '/integrations/slack/:connectionId/sync',
+    requireAuth,
+    requirePermission('integration:read'),
+    (req, res, next) => {
+      void (async () => {
+        const { connectionId } = ConnectionIdParamSchema.parse(req.params);
+        const { connection, credentials } = await loadAuthorizedConnection(deps.pool, {
+          organizationId: req.auth!.organizationId,
+          connectionId,
+          encryptionMasterKey: deps.encryptionMasterKey,
+        });
+        if (connection.provider !== 'slack') {
+          throw new AppError(400, 'VALIDATION_ERROR', 'Selected connection is not Slack');
+        }
+
+        const authCfg = { baseUrl: connection.base_url, botToken: credentials.botToken ?? '' };
+        const channels = await slackClient.listChannels(authCfg);
+        const items: NormalizedExternalItem[] = [];
+        for (const ch of channels) {
+          const messages = await slackClient.getChannelHistory(authCfg, ch.id);
+          items.push(normalizeSlackChannel(ch, messages, req.auth!.organizationId));
+        }
+
+        const stats = await upsertNormalizedItems(deps.pool, {
+          organizationId: req.auth!.organizationId,
+          connectionId: connection.id,
+          items,
+          embeddingProvider: deps.embeddingProvider,
+        });
+
+        await recordAuditEvent(deps.pool, {
+          organizationId: req.auth!.organizationId,
+          actorUserId: req.auth!.userId,
+          action: 'integration.slack.sync',
+          resourceType: 'integration_connection',
+          resourceId: connection.id,
+          requestId: req.requestId,
+          metadata: stats,
+        });
+
+        res
+          .status(200)
+          .json(buildSuccessResponse({ connectionId: connection.id, ...stats }, req.requestId));
+      })().catch(next);
+    },
+  );
+
+  router.post(
+    '/integrations/google-drive/connect',
+    requireAuth,
+    requirePermission('integration:manage'),
+    (req, res, next) => {
+      void (async () => {
+        const input = ConnectGoogleDriveRequestSchema.parse(req.body);
+        const parsedBase = assertSafeExternalUrl(input.baseUrl, {
+          allowPrivateForTest: deps.allowPrivateForTest,
+        });
+        const cleanBaseUrl = parsedBase.origin;
+
+        let user;
+        try {
+          user = await driveClient.getAbout({
+            baseUrl: cleanBaseUrl,
+            accessToken: input.accessToken,
+          });
+        } catch {
+          throw new AppError(400, 'VALIDATION_ERROR', 'Unable to verify Google Drive token');
+        }
+
+        const encryptedCredentials = encryptSecret(
+          JSON.stringify({ accessToken: input.accessToken }),
+          deps.encryptionMasterKey,
+        );
+
+        const result = await deps.pool.query<{
+          id: string;
+          display_name: string;
+          base_url: string;
+        }>(
+          `
+          INSERT INTO integration_connections (
+            organization_id, provider, external_account_id, display_name, base_url,
+            encrypted_credentials, scopes_json, created_by
+          )
+          VALUES ($1, 'google_drive', $2, $3, $4, $5, $6::jsonb, $7)
+          ON CONFLICT (organization_id, provider, external_account_id)
+          DO UPDATE SET
+            display_name = EXCLUDED.display_name,
+            base_url = EXCLUDED.base_url,
+            encrypted_credentials = EXCLUDED.encrypted_credentials,
+            status = 'active',
+            updated_at = NOW()
+          RETURNING id, display_name, base_url
+          `,
+          [
+            req.auth!.organizationId,
+            user.emailAddress.toLowerCase(),
+            input.displayName ?? `Google Drive (${user.displayName})`,
+            cleanBaseUrl,
+            encryptedCredentials,
+            JSON.stringify(['drive.readonly']),
+            req.auth!.userId,
+          ],
+        );
+        const conn = result.rows[0]!;
+
+        await recordAuditEvent(deps.pool, {
+          organizationId: req.auth!.organizationId,
+          actorUserId: req.auth!.userId,
+          action: 'integration.google_drive.connect',
+          resourceType: 'integration_connection',
+          resourceId: conn.id,
+          requestId: req.requestId,
+          metadata: { account: user.emailAddress },
+        });
+
+        res.status(201).json(
+          buildSuccessResponse(
+            {
+              connection: {
+                id: conn.id,
+                provider: 'google_drive',
+                externalAccountId: user.emailAddress.toLowerCase(),
+                displayName: conn.display_name,
+                baseUrl: conn.base_url,
+                status: 'active',
+              },
+            },
+            req.requestId,
+          ),
+        );
+      })().catch(next);
+    },
+  );
+
+  router.post(
+    '/integrations/google-drive/:connectionId/sync',
+    requireAuth,
+    requirePermission('integration:read'),
+    (req, res, next) => {
+      void (async () => {
+        const { connectionId } = ConnectionIdParamSchema.parse(req.params);
+        const { connection, credentials } = await loadAuthorizedConnection(deps.pool, {
+          organizationId: req.auth!.organizationId,
+          connectionId,
+          encryptionMasterKey: deps.encryptionMasterKey,
+        });
+        if (connection.provider !== 'google_drive') {
+          throw new AppError(400, 'VALIDATION_ERROR', 'Selected connection is not Google Drive');
+        }
+
+        const authCfg = {
+          baseUrl: connection.base_url,
+          accessToken: credentials.accessToken ?? '',
+        };
+        const files = await driveClient.listFiles(authCfg);
+        const items: NormalizedExternalItem[] = [];
+        const storageKeys = new Map<string, string>();
+
+        for (const file of files) {
+          const textContent = await driveClient.downloadTextContent(authCfg, file.id);
+          const normalized = normalizeDriveFile(file, textContent, req.auth!.organizationId);
+          items.push(normalized);
+
+          if (deps.objectStorage) {
+            const storageKey = `orgs/${req.auth!.organizationId}/drive/${file.id}/${encodeURIComponent(file.name)}`;
+            await deps.objectStorage.putPrivateObject(
+              storageKey,
+              textContent,
+              file.mimeType || 'text/plain',
+            );
+            storageKeys.set(normalized.externalId, storageKey);
+          }
+        }
+
+        const stats = await upsertNormalizedItems(deps.pool, {
+          organizationId: req.auth!.organizationId,
+          connectionId: connection.id,
+          items,
+          embeddingProvider: deps.embeddingProvider,
+          storageKeysByExternalId: storageKeys,
+        });
+
+        await recordAuditEvent(deps.pool, {
+          organizationId: req.auth!.organizationId,
+          actorUserId: req.auth!.userId,
+          action: 'integration.google_drive.sync',
+          resourceType: 'integration_connection',
+          resourceId: connection.id,
+          requestId: req.requestId,
+          metadata: { ...stats, objectsArchived: storageKeys.size },
+        });
+
+        res.status(200).json(
+          buildSuccessResponse(
+            {
+              connectionId: connection.id,
+              ...stats,
+              storageKeys: Array.from(storageKeys.values()),
+            },
+            req.requestId,
+          ),
+        );
+      })().catch(next);
+    },
+  );
+
   router.get(
     '/integrations/jira/issues',
     requireAuth,
@@ -497,6 +808,16 @@ export function createIntegrationsRouter(deps: IntegrationsRouterDeps): Router {
     (req, res, next) => {
       void (async () => {
         const { connectionId } = ConnectionIdParamSchema.parse(req.params);
+
+        const storedKeysRes = await deps.pool.query<{ storage_key: string }>(
+          `
+          SELECT storage_key
+          FROM external_items
+          WHERE connection_id = $1 AND organization_id = $2 AND storage_key IS NOT NULL
+          `,
+          [connectionId, req.auth!.organizationId],
+        );
+
         const deleted = await deps.pool.query<{ id: string; provider: string }>(
           `
           DELETE FROM integration_connections
@@ -511,6 +832,12 @@ export function createIntegrationsRouter(deps: IntegrationsRouterDeps): Router {
           throw new AppError(404, 'NOT_FOUND', 'Integration connection not found');
         }
 
+        if (deps.objectStorage) {
+          await Promise.allSettled(
+            storedKeysRes.rows.map((r) => deps.objectStorage!.deletePrivateObject(r.storage_key)),
+          );
+        }
+
         await recordAuditEvent(deps.pool, {
           organizationId: req.auth!.organizationId,
           actorUserId: req.auth!.userId,
@@ -518,7 +845,7 @@ export function createIntegrationsRouter(deps: IntegrationsRouterDeps): Router {
           resourceType: 'integration_connection',
           resourceId: row.id,
           requestId: req.requestId,
-          metadata: { provider: row.provider },
+          metadata: { provider: row.provider, deletedObjects: storedKeysRes.rows.length },
         });
 
         res.status(200).json(buildSuccessResponse({ deleted: true, id: row.id }, req.requestId));

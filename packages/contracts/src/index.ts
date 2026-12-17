@@ -261,3 +261,15 @@ export const StartJiraTriageWorkflowRequestSchema = z.object({
   projectKey: z.string().trim().min(1).max(32).default('OPS'),
   maxResults: z.coerce.number().int().min(1).max(50).default(20),
 });
+
+export const ConnectSlackRequestSchema = z.object({
+  baseUrl: z.string().trim().url().max(512).default('https://slack.com'),
+  botToken: z.string().trim().min(1).max(2048),
+  displayName: z.string().trim().min(1).max(120).optional(),
+});
+
+export const ConnectGoogleDriveRequestSchema = z.object({
+  baseUrl: z.string().trim().url().max(512).default('https://www.googleapis.com'),
+  accessToken: z.string().trim().min(1).max(2048),
+  displayName: z.string().trim().min(1).max(120).optional(),
+});

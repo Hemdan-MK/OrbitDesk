@@ -5,6 +5,7 @@ import { Queue } from 'bullmq';
 import { WORKFLOW_QUEUE_NAME, type JiraTriageJobPayload } from '@orbitdesk/ai';
 import { parseApiConfig, resolveEncryptionMasterKey } from '@orbitdesk/config';
 import { checkDatabaseHealth, closeDatabasePool, createDatabasePool } from '@orbitdesk/database';
+import { S3ObjectStorageClient, type ObjectStorageClient } from '@orbitdesk/integrations';
 import { createLogger } from '@orbitdesk/observability';
 import { createApp } from './app.js';
 import { checkRedisHealth, createRedisClient } from './health.js';
@@ -46,11 +47,27 @@ async function start(): Promise<void> {
     connection: parseRedisConnection(config.REDIS_URL),
   });
 
+  let objectStorage: ObjectStorageClient | undefined;
+  if (
+    config.OBJECT_STORAGE_ENDPOINT &&
+    config.OBJECT_STORAGE_ACCESS_KEY &&
+    config.OBJECT_STORAGE_SECRET_KEY
+  ) {
+    objectStorage = new S3ObjectStorageClient({
+      endpoint: config.OBJECT_STORAGE_ENDPOINT,
+      bucket: config.OBJECT_STORAGE_BUCKET,
+      accessKeyId: config.OBJECT_STORAGE_ACCESS_KEY,
+      secretAccessKey: config.OBJECT_STORAGE_SECRET_KEY,
+      region: config.MINIO_REGION,
+    });
+  }
+
   const app = createApp({
     config,
     logger,
     pool,
     workflowQueue,
+    objectStorage,
     encryptionMasterKey,
     readinessChecks: {
       postgres: () => checkDatabaseHealth(pool),

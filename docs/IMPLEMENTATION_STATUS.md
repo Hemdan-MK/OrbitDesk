@@ -9,9 +9,9 @@ Update this file as work is completed. Do not mark a milestone complete until it
 | 2. Jira integration & retrieval | Completed | Aligned `00_`–`05_` and `08_` specs; `@orbitdesk/integrations`; `0003_integrations_and_knowledge.sql` applied; `jira.integration.test.ts` passed. |
 | 3. Grounded AI analysis | Completed | `@orbitdesk/ai` (LLM adapters, untrusted framing, citation verifier, abstention); `0004_assistant_conversations.sql` applied; `assistant.integration.test.ts` passed. |
 | 4. MCP tools & human approval | Completed | Allowlisted `ToolRegistry`, Jira read/write tools, `McpServerDispatcher` (JSON-RPC 2.0), `0005_tool_executions_and_workflows.sql` applied, `tools.integration.test.ts` passed. |
-| 5. Durable workflows | Completed | `executeJiraTriageWorkflow` with per-step PostgreSQL checkpoints (`workflow_runs`, `workflow_steps`), BullMQ queue + `@orbitdesk/worker` processor, `/api/v1/workflows*` routes, real Redis/BullMQ + PostgreSQL E2E & checkpoint-recovery test (`workflows.integration.test.ts`) + `npm run check` passed (44/44 tests). |
-| 6. Slack & Google Drive | In progress | |
-| 7. Plans, usage, billing | Not started | |
+| 5. Durable workflows | Completed | `executeJiraTriageWorkflow` with per-step PostgreSQL checkpoints (`workflow_runs`, `workflow_steps`), BullMQ queue + `@orbitdesk/worker` processor, `workflows.integration.test.ts` passed. |
+| 6. Slack & Google Drive | Completed | `S3ObjectStorageClient` (`@aws-sdk/client-s3` against live RustFS), SSRF-safe `SlackClient` & `GoogleDriveClient` with channel/file ACL mirroring, cross-platform retrieval & object deletion cleanup (`cross-platform.integration.test.ts`) + `npm run check` passed (45/45 tests). |
+| 7. Plans, usage, billing | In progress | |
 | 8. Hardening, evals & UI | Not started | |
 
 ## Decisions log
@@ -22,7 +22,8 @@ Update this file as work is completed. Do not mark a milestone complete until it
 - **2026-12-17 — Milestone 2 Alignment & Jira Integration**: Appended integration-first alignment sections to `00_`–`05_` and `08_`; enforced SSRF checks and server-side ACL principal filtering before `pgvector` ranking.
 - **2026-12-17 — Milestone 3 Grounded AI & Safety**: Framed retrieved passages in `<untrusted_source>` tags, enforced post-generation citation verification, and enforced deterministic abstention when evidence scores below `0.15`.
 - **2026-12-17 — Milestone 4 MCP & Human Approval Gate**: All write tools require `pending_approval` persistence and explicit `workflow:approve` confirmation under `FOR UPDATE` row locking with `idempotency_key` replay protection.
-- **2026-12-17 — Milestone 5 Durable Workflows**: Implemented checkpointed multi-step execution (`fetch_jira_issues` -> `analyze_recurring_problems` -> `propose_followup_actions` -> `finalize_approvals`) over BullMQ + Redis so completed steps are skipped on retry/resume.
+- **2026-12-17 — Milestone 5 Durable Workflows**: Implemented checkpointed multi-step execution over BullMQ + Redis so completed steps are skipped on retry/resume.
+- **2026-12-17 — Milestone 6 Cross-Platform Retrieval & Storage**: Archived Drive files into private S3-compatible object storage (`forcePathStyle: true`), mirrored channel/file ACLs into `allowed_principals`, and removed objects on connection deletion.
 
 ## Known limitations
 

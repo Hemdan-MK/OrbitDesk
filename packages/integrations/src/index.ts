@@ -7,6 +7,13 @@ export {
   type EmbeddingProvider,
 } from './embeddings.js';
 export {
+  GoogleDriveClient,
+  normalizeDriveFile,
+  type GoogleDriveAuthConfig,
+  type GoogleDriveFile,
+  type GoogleDriveUser,
+} from './google-drive.js';
+export {
   JiraClient,
   createPkcePair,
   normalizeJiraIssue,
@@ -22,4 +29,17 @@ export {
   type RetrieveContextOptions,
   type RetrievedPassage,
 } from './retrieval.js';
+export {
+  SlackClient,
+  normalizeSlackChannel,
+  type SlackAuthConfig,
+  type SlackAuthTestResult,
+  type SlackChannel,
+  type SlackMessage,
+} from './slack.js';
 export { assertSafeExternalUrl, type SsrfValidationOptions } from './ssrf.js';
+export {
+  S3ObjectStorageClient,
+  type ObjectStorageClient,
+  type S3ObjectStorageOptions,
+} from './storage.js';

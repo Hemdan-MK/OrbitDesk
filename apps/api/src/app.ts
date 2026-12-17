@@ -21,6 +21,7 @@ import {
 import {
   DeterministicLocalEmbeddingProvider,
   type EmbeddingProvider,
+  type ObjectStorageClient,
 } from '@orbitdesk/integrations';
 import type { AppLogger } from '@orbitdesk/observability';
 import { createErrorHandler, notFoundHandler } from './middleware/error-handler.js';
@@ -42,6 +43,7 @@ export interface CreateAppOptions {
   readinessChecks: ReadinessChecks;
   pool?: Pool;
   workflowQueue?: Pick<Queue<JiraTriageJobPayload>, 'add'>;
+  objectStorage?: ObjectStorageClient;
   encryptionMasterKey?: string;
   embeddingProvider?: EmbeddingProvider;
   llmProvider?: LlmProvider;
@@ -180,6 +182,7 @@ export function createApp(options: CreateAppOptions): Express {
         pool: options.pool,
         encryptionMasterKey,
         embeddingProvider,
+        objectStorage: options.objectStorage,
         jiraOAuthClientId: options.config.JIRA_CLIENT_ID,
         jiraOAuthClientSecret: options.config.JIRA_CLIENT_SECRET,
         jiraOAuthRedirectUri: options.config.JIRA_REDIRECT_URI,
