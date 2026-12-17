@@ -11,12 +11,12 @@
     "node": ">=22.0.0"
   },
   "scripts": {
-    "build": "npm run build --workspace=@orbitdesk/contracts && npm run build --workspace=@orbitdesk/config && npm run build --workspace=@orbitdesk/observability && npm run build --workspace=@orbitdesk/auth && npm run build --workspace=@orbitdesk/database && npm run build --workspace=@orbitdesk/api && npm run build --workspace=@orbitdesk/worker && npm run build --workspace=@orbitdesk/web",
+    "build": "npm run build --workspace=@orbitdesk/contracts && npm run build --workspace=@orbitdesk/config && npm run build --workspace=@orbitdesk/observability && npm run build --workspace=@orbitdesk/auth && npm run build --workspace=@orbitdesk/database && npm run build --workspace=@orbitdesk/integrations && npm run build --workspace=@orbitdesk/api && npm run build --workspace=@orbitdesk/worker && npm run build --workspace=@orbitdesk/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "npm run test --workspace=@orbitdesk/contracts && npm run test --workspace=@orbitdesk/config && npm run test --workspace=@orbitdesk/observability && npm run test --workspace=@orbitdesk/auth && npm run test --workspace=@orbitdesk/database && npm run test --workspace=@orbitdesk/api && npm run test --workspace=@orbitdesk/worker && npm run test --workspace=@orbitdesk/web",
+    "test": "npm run test --workspace=@orbitdesk/contracts && npm run test --workspace=@orbitdesk/config && npm run test --workspace=@orbitdesk/observability && npm run test --workspace=@orbitdesk/auth && npm run test --workspace=@orbitdesk/database && npm run test --workspace=@orbitdesk/integrations && npm run test --workspace=@orbitdesk/api && npm run test --workspace=@orbitdesk/worker && npm run test --workspace=@orbitdesk/web",
     "check": "npm run format:check && npm run lint && npm run build && npm run typecheck && npm test",
     "dev:api": "npm run dev --workspace=@orbitdesk/api",
     "dev:worker": "npm run dev --workspace=@orbitdesk/worker",

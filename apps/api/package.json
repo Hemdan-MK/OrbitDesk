@@ -15,6 +15,7 @@
     "@orbitdesk/config": "*",
     "@orbitdesk/contracts": "*",
     "@orbitdesk/database": "*",
+    "@orbitdesk/integrations": "*",
     "@orbitdesk/observability": "*",
     "cors": "^2.8.5",
     "express": "^4.21.2",

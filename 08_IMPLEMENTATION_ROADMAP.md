@@ -85,3 +85,15 @@ Exit criteria: staging smoke tests and documented operational runbooks pass.
 - Medium technical case study
 
 Exit criteria: a reviewer can understand the problem, run the project, and inspect the engineering evidence.
+
+
+## Product & Architecture Alignment (2026-12-17)
+
+Aligned execution sequence from Milestone 2 onward:
+- Milestone 2: Jira OAuth2/API integration, encrypted credentials, and permission-aware retrieval.
+- Milestone 3: Evidence-backed AI analysis, grounded summaries, citations, and no-evidence abstention.
+- Milestone 4: Allowlisted MCP tool registry, human approval gate, and idempotent external execution.
+- Milestone 5: Durable BullMQ multi-step workflows and checkpoint failure recovery.
+- Milestone 6: Progressive Slack & Google Drive integrations with private object storage (S3/RustFS) and cross-platform search.
+- Milestone 7: Plans, usage ledger quotas, and idempotent signed billing webhooks.
+- Milestone 8: AI evaluation suite, full multi-view React workspace, demo seed, and operational runbooks.

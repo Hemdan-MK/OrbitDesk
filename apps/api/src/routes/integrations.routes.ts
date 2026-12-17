@@ -1,0 +1,530 @@
+import { Router } from 'express';
+import type { Pool } from 'pg';
+import { z } from 'zod';
+import { decryptSecret, encryptSecret, generateOpaqueToken, hashToken } from '@orbitdesk/auth';
+import {
+  ConnectJiraRequestSchema,
+  JiraIssuesQuerySchema,
+  KnowledgeSearchRequestSchema,
+  StartJiraOAuthRequestSchema,
+  SyncJiraRequestSchema,
+  buildSuccessResponse,
+} from '@orbitdesk/contracts';
+import {
+  JiraClient,
+  assertSafeExternalUrl,
+  buildUserPrincipals,
+  createPkcePair,
+  retrieveAuthorizedContext,
+  type EmbeddingProvider,
+} from '@orbitdesk/integrations';
+import { AppError } from '../errors.js';
+import { createAuthMiddleware, requirePermission } from '../middleware/auth.js';
+import { recordAuditEvent } from '../services/audit.service.js';
+import { syncJiraConnection } from '../services/jira-sync.service.js';
+
+const ConnectionIdParamSchema = z.object({
+  connectionId: z.string().uuid(),
+});
+
+const JiraOAuthCallbackQuerySchema = z.object({
+  state: z.string().min(10),
+  code: z.string().min(1),
+});
+
+export interface IntegrationsRouterDeps {
+  pool: Pool;
+  encryptionMasterKey: string;
+  embeddingProvider: EmbeddingProvider;
+  jiraOAuthClientId?: string;
+  jiraOAuthClientSecret?: string;
+  jiraOAuthRedirectUri?: string;
+  allowPrivateForTest?: boolean;
+}
+
+export function createIntegrationsRouter(deps: IntegrationsRouterDeps): Router {
+  const router = Router();
+  const requireAuth = createAuthMiddleware(deps.pool);
+  const jiraClient = new JiraClient({ allowPrivateForTest: deps.allowPrivateForTest });
+
+  router.get(
+    '/integrations',
+    requireAuth,
+    requirePermission('integration:read'),
+    (req, res, next) => {
+      void (async () => {
+        const result = await deps.pool.query<{
+          id: string;
+          provider: string;
+          external_account_id: string;
+          display_name: string;
+          base_url: string;
+          status: string;
+          last_synced_at: Date | null;
+          created_at: Date;
+        }>(
+          `
+        SELECT id, provider, external_account_id, display_name, base_url, status, last_synced_at, created_at
+        FROM integration_connections
+        WHERE organization_id = $1
+        ORDER BY created_at DESC
+        `,
+          [req.auth!.organizationId],
+        );
+
+        res.status(200).json(
+          buildSuccessResponse(
+            {
+              connections: result.rows.map((row) => ({
+                id: row.id,
+                provider: row.provider,
+                externalAccountId: row.external_account_id,
+                displayName: row.display_name,
+                baseUrl: row.base_url,
+                status: row.status,
+                lastSyncedAt: row.last_synced_at ? row.last_synced_at.toISOString() : null,
+                createdAt: row.created_at.toISOString(),
+              })),
+            },
+            req.requestId,
+          ),
+        );
+      })().catch(next);
+    },
+  );
+
+  router.post(
+    '/integrations/jira/oauth/start',
+    requireAuth,
+    requirePermission('integration:manage'),
+    (req, res, next) => {
+      void (async () => {
+        if (!deps.jiraOAuthClientId || !deps.jiraOAuthRedirectUri) {
+          throw new AppError(
+            400,
+            'VALIDATION_ERROR',
+            'Jira OAuth client credentials are not configured; use /integrations/jira/connect for API token auth',
+          );
+        }
+
+        const input = StartJiraOAuthRequestSchema.parse(req.body ?? {});
+        const redirectUri = input.redirectUri ?? deps.jiraOAuthRedirectUri;
+        assertSafeExternalUrl(input.baseUrl, { allowPrivateForTest: deps.allowPrivateForTest });
+
+        const rawState = generateOpaqueToken(24);
+        const stateHash = hashToken(rawState);
+        const pkce = createPkcePair();
+        const encryptedVerifier = encryptSecret(pkce.codeVerifier, deps.encryptionMasterKey);
+
+        await deps.pool.query(
+          `
+          INSERT INTO oauth_states (
+            organization_id,
+            user_id,
+            provider,
+            state_hash,
+            code_verifier_encrypted,
+            redirect_uri,
+            expires_at
+          )
+          VALUES ($1, $2, 'jira', $3, $4, $5, NOW() + INTERVAL '10 minutes')
+          `,
+          [req.auth!.organizationId, req.auth!.userId, stateHash, encryptedVerifier, redirectUri],
+        );
+
+        const authorizeUrl = jiraClient.buildOAuthAuthorizeUrl({
+          clientId: deps.jiraOAuthClientId,
+          redirectUri,
+          state: rawState,
+          codeChallenge: pkce.codeChallenge,
+        });
+
+        res
+          .status(200)
+          .json(buildSuccessResponse({ authorizeUrl, state: rawState }, req.requestId));
+      })().catch(next);
+    },
+  );
+
+  router.get(
+    '/integrations/jira/oauth/callback',
+    requireAuth,
+    requirePermission('integration:manage'),
+    (req, res, next) => {
+      void (async () => {
+        if (!deps.jiraOAuthClientId || !deps.jiraOAuthClientSecret) {
+          throw new AppError(400, 'VALIDATION_ERROR', 'Jira OAuth is not configured');
+        }
+
+        const query = JiraOAuthCallbackQuerySchema.parse(req.query);
+        const stateHash = hashToken(query.state);
+
+        const stateResult = await deps.pool.query<{
+          id: string;
+          organization_id: string;
+          user_id: string;
+          code_verifier_encrypted: string;
+          redirect_uri: string;
+          expires_at: Date;
+          consumed_at: Date | null;
+        }>(
+          `
+          SELECT id, organization_id, user_id, code_verifier_encrypted, redirect_uri, expires_at, consumed_at
+          FROM oauth_states
+          WHERE state_hash = $1 AND provider = 'jira'
+          LIMIT 1
+          `,
+          [stateHash],
+        );
+
+        const oauthState = stateResult.rows[0];
+        if (
+          !oauthState ||
+          oauthState.consumed_at !== null ||
+          oauthState.expires_at.getTime() <= Date.now() ||
+          oauthState.organization_id !== req.auth!.organizationId ||
+          oauthState.user_id !== req.auth!.userId
+        ) {
+          throw new AppError(400, 'VALIDATION_ERROR', 'OAuth state is invalid or expired');
+        }
+
+        const codeVerifier = decryptSecret(
+          oauthState.code_verifier_encrypted,
+          deps.encryptionMasterKey,
+        );
+        const tokens = await jiraClient.exchangeOAuthCode({
+          clientId: deps.jiraOAuthClientId,
+          clientSecret: deps.jiraOAuthClientSecret,
+          code: query.code,
+          redirectUri: oauthState.redirect_uri,
+          codeVerifier,
+        });
+
+        await deps.pool.query('UPDATE oauth_states SET consumed_at = NOW() WHERE id = $1', [
+          oauthState.id,
+        ]);
+
+        const baseUrl = 'https://api.atlassian.com';
+        const encryptedCreds = encryptSecret(JSON.stringify(tokens), deps.encryptionMasterKey);
+        const connResult = await deps.pool.query<{ id: string }>(
+          `
+          INSERT INTO integration_connections (
+            organization_id, provider, external_account_id, display_name, base_url, encrypted_credentials, created_by
+          )
+          VALUES ($1, 'jira', $2, $3, $4, $5, $6)
+          ON CONFLICT (organization_id, provider, external_account_id)
+          DO UPDATE SET encrypted_credentials = EXCLUDED.encrypted_credentials, status = 'active', updated_at = NOW()
+          RETURNING id
+          `,
+          [
+            req.auth!.organizationId,
+            `oauth-${req.auth!.organizationId}`,
+            'Jira Cloud (OAuth)',
+            baseUrl,
+            encryptedCreds,
+            req.auth!.userId,
+          ],
+        );
+
+        await recordAuditEvent(deps.pool, {
+          organizationId: req.auth!.organizationId,
+          actorUserId: req.auth!.userId,
+          action: 'integration.jira.oauth_connected',
+          resourceType: 'integration_connection',
+          resourceId: connResult.rows[0]!.id,
+          requestId: req.requestId,
+        });
+
+        res
+          .status(200)
+          .json(
+            buildSuccessResponse(
+              { connectionId: connResult.rows[0]!.id, status: 'active' },
+              req.requestId,
+            ),
+          );
+      })().catch(next);
+    },
+  );
+
+  router.post(
+    '/integrations/jira/connect',
+    requireAuth,
+    requirePermission('integration:manage'),
+    (req, res, next) => {
+      void (async () => {
+        const input = ConnectJiraRequestSchema.parse(req.body);
+        const parsedBase = assertSafeExternalUrl(input.baseUrl, {
+          allowPrivateForTest: deps.allowPrivateForTest,
+        });
+        const cleanBaseUrl = parsedBase.origin;
+
+        let profile;
+        try {
+          profile = await jiraClient.getCurrentUser({
+            baseUrl: cleanBaseUrl,
+            email: input.email,
+            apiToken: input.apiToken,
+          });
+        } catch {
+          throw new AppError(400, 'VALIDATION_ERROR', 'Unable to verify Jira credentials');
+        }
+
+        const encryptedCredentials = encryptSecret(
+          JSON.stringify({ email: input.email, apiToken: input.apiToken }),
+          deps.encryptionMasterKey,
+        );
+
+        const result = await deps.pool.query<{
+          id: string;
+          display_name: string;
+          base_url: string;
+        }>(
+          `
+          INSERT INTO integration_connections (
+            organization_id,
+            provider,
+            external_account_id,
+            display_name,
+            base_url,
+            encrypted_credentials,
+            scopes_json,
+            created_by
+          )
+          VALUES ($1, 'jira', $2, $3, $4, $5, $6::jsonb, $7)
+          ON CONFLICT (organization_id, provider, external_account_id)
+          DO UPDATE SET
+            display_name = EXCLUDED.display_name,
+            base_url = EXCLUDED.base_url,
+            encrypted_credentials = EXCLUDED.encrypted_credentials,
+            status = 'active',
+            updated_at = NOW()
+          RETURNING id, display_name, base_url
+          `,
+          [
+            req.auth!.organizationId,
+            profile.accountId,
+            input.displayName ?? `Jira (${profile.displayName})`,
+            cleanBaseUrl,
+            encryptedCredentials,
+            JSON.stringify(['read:jira-work', 'write:jira-work']),
+            req.auth!.userId,
+          ],
+        );
+        const conn = result.rows[0]!;
+
+        await recordAuditEvent(deps.pool, {
+          organizationId: req.auth!.organizationId,
+          actorUserId: req.auth!.userId,
+          action: 'integration.jira.connect',
+          resourceType: 'integration_connection',
+          resourceId: conn.id,
+          requestId: req.requestId,
+          metadata: { externalAccountId: profile.accountId, baseUrl: cleanBaseUrl },
+        });
+
+        res.status(201).json(
+          buildSuccessResponse(
+            {
+              connection: {
+                id: conn.id,
+                provider: 'jira',
+                externalAccountId: profile.accountId,
+                displayName: conn.display_name,
+                baseUrl: conn.base_url,
+                status: 'active',
+              },
+            },
+            req.requestId,
+          ),
+        );
+      })().catch(next);
+    },
+  );
+
+  router.post(
+    '/integrations/jira/:connectionId/sync',
+    requireAuth,
+    requirePermission('integration:read'),
+    (req, res, next) => {
+      void (async () => {
+        const { connectionId } = ConnectionIdParamSchema.parse(req.params);
+        const input = SyncJiraRequestSchema.parse(req.body ?? {});
+
+        const syncResult = await syncJiraConnection(deps.pool, {
+          organizationId: req.auth!.organizationId,
+          connectionId,
+          jql: input.jql,
+          maxResults: input.maxResults,
+          encryptionMasterKey: deps.encryptionMasterKey,
+          embeddingProvider: deps.embeddingProvider,
+          allowPrivateForTest: deps.allowPrivateForTest,
+        });
+
+        await recordAuditEvent(deps.pool, {
+          organizationId: req.auth!.organizationId,
+          actorUserId: req.auth!.userId,
+          action: 'integration.jira.sync',
+          resourceType: 'integration_connection',
+          resourceId: connectionId,
+          requestId: req.requestId,
+          metadata: { syncedCount: syncResult.syncedCount, chunkCount: syncResult.chunkCount },
+        });
+
+        res.status(200).json(
+          buildSuccessResponse(
+            {
+              connectionId: syncResult.connectionId,
+              syncedCount: syncResult.syncedCount,
+              chunkCount: syncResult.chunkCount,
+            },
+            req.requestId,
+          ),
+        );
+      })().catch(next);
+    },
+  );
+
+  router.get(
+    '/integrations/jira/issues',
+    requireAuth,
+    requirePermission('integration:read'),
+    (req, res, next) => {
+      void (async () => {
+        const query = JiraIssuesQuerySchema.parse(req.query);
+        const auth = req.auth!;
+        const principals = buildUserPrincipals({
+          organizationId: auth.organizationId,
+          userId: auth.userId,
+          email: auth.email,
+          role: auth.role,
+        });
+
+        const params: unknown[] = [auth.organizationId, principals];
+        const clauses = [
+          `organization_id = $1`,
+          `provider = 'jira'`,
+          `(visibility = 'org' OR allowed_principals && $2::text[])`,
+        ];
+
+        if (query.priority) {
+          params.push(query.priority);
+          clauses.push(`LOWER(priority) = LOWER($${params.length})`);
+        }
+        if (query.status) {
+          params.push(query.status);
+          clauses.push(`LOWER(status) = LOWER($${params.length})`);
+        }
+        params.push(query.limit);
+
+        const result = await deps.pool.query<{
+          id: string;
+          external_id: string;
+          title: string;
+          content: string;
+          status: string | null;
+          priority: string | null;
+          url: string | null;
+          visibility: string;
+          synced_at: Date;
+        }>(
+          `
+          SELECT id, external_id, title, content, status, priority, url, visibility, synced_at
+          FROM external_items
+          WHERE ${clauses.join(' AND ')}
+          ORDER BY synced_at DESC, external_id ASC
+          LIMIT $${params.length}
+          `,
+          params,
+        );
+
+        res.status(200).json(
+          buildSuccessResponse(
+            {
+              issues: result.rows.map((row) => ({
+                id: row.id,
+                key: row.external_id,
+                title: row.title,
+                content: row.content,
+                status: row.status,
+                priority: row.priority,
+                url: row.url,
+                visibility: row.visibility,
+                syncedAt: row.synced_at.toISOString(),
+              })),
+            },
+            req.requestId,
+          ),
+        );
+      })().catch(next);
+    },
+  );
+
+  router.post(
+    '/knowledge/search',
+    requireAuth,
+    requirePermission('assistant:use'),
+    (req, res, next) => {
+      void (async () => {
+        const input = KnowledgeSearchRequestSchema.parse(req.body);
+        const auth = req.auth!;
+        const principals = buildUserPrincipals({
+          organizationId: auth.organizationId,
+          userId: auth.userId,
+          email: auth.email,
+          role: auth.role,
+        });
+
+        const [queryEmbedding] = await deps.embeddingProvider.embed([input.query]);
+        const passages = await retrieveAuthorizedContext(deps.pool, {
+          organizationId: auth.organizationId,
+          userPrincipals: principals,
+          query: input.query,
+          queryEmbedding: queryEmbedding ?? [],
+          providers: input.providers,
+          limit: input.limit,
+        });
+
+        res.status(200).json(buildSuccessResponse({ passages }, req.requestId));
+      })().catch(next);
+    },
+  );
+
+  router.delete(
+    '/integrations/:connectionId',
+    requireAuth,
+    requirePermission('integration:manage'),
+    (req, res, next) => {
+      void (async () => {
+        const { connectionId } = ConnectionIdParamSchema.parse(req.params);
+        const deleted = await deps.pool.query<{ id: string; provider: string }>(
+          `
+          DELETE FROM integration_connections
+          WHERE id = $1 AND organization_id = $2
+          RETURNING id, provider
+          `,
+          [connectionId, req.auth!.organizationId],
+        );
+
+        const row = deleted.rows[0];
+        if (!row) {
+          throw new AppError(404, 'NOT_FOUND', 'Integration connection not found');
+        }
+
+        await recordAuditEvent(deps.pool, {
+          organizationId: req.auth!.organizationId,
+          actorUserId: req.auth!.userId,
+          action: 'integration.delete',
+          resourceType: 'integration_connection',
+          resourceId: row.id,
+          requestId: req.requestId,
+          metadata: { provider: row.provider },
+        });
+
+        res.status(200).json(buildSuccessResponse({ deleted: true, id: row.id }, req.requestId));
+      })().catch(next);
+    },
+  );
+
+  return router;
+}

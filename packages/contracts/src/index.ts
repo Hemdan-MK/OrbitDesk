@@ -171,3 +171,45 @@ export function buildErrorResponse(
     },
   };
 }
+
+/* ---------- Integration & Knowledge Contracts ---------- */
+
+export const IntegrationProviderSchema = z.enum(['jira', 'slack', 'google_drive']);
+export type IntegrationProvider = z.infer<typeof IntegrationProviderSchema>;
+
+export const ConnectJiraRequestSchema = z.object({
+  baseUrl: z.string().trim().url().max(512),
+  email: z.string().trim().email().max(320),
+  apiToken: z.string().trim().min(1).max(2048),
+  displayName: z.string().trim().min(1).max(120).optional(),
+});
+export type ConnectJiraRequest = z.infer<typeof ConnectJiraRequestSchema>;
+
+export const StartJiraOAuthRequestSchema = z.object({
+  baseUrl: z.string().trim().url().max(512).default('https://api.atlassian.com'),
+  redirectUri: z.string().trim().url().max(512).optional(),
+});
+
+export const SyncJiraRequestSchema = z.object({
+  jql: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .default('resolution = Unresolved ORDER BY priority DESC, updated DESC'),
+  maxResults: z.coerce.number().int().min(1).max(100).default(25),
+});
+export type SyncJiraRequest = z.infer<typeof SyncJiraRequestSchema>;
+
+export const JiraIssuesQuerySchema = z.object({
+  priority: z.string().trim().max(50).optional(),
+  status: z.string().trim().max(80).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+});
+
+export const KnowledgeSearchRequestSchema = z.object({
+  query: z.string().trim().min(1).max(1000),
+  providers: z.array(IntegrationProviderSchema).optional(),
+  limit: z.coerce.number().int().min(1).max(25).default(8),
+});
+export type KnowledgeSearchRequest = z.infer<typeof KnowledgeSearchRequestSchema>;

@@ -51,3 +51,11 @@ Defer advanced workflow automation, complex analytics, marketplace integrations,
 - Guaranteeing that generated answers are always correct
 - Replacing human approval for sensitive actions
 - Supporting every file type or payment provider in the first release
+
+
+## Product & Architecture Alignment (2026-12-17)
+
+OrbitDesk is positioned as an **integration-first AI business workflow intelligence platform** ("Ask once. Understand everything. Execute approved actions across your business tools").
+
+- **Primary differentiation**: Cross-platform organizational context (Jira first, followed progressively by Slack and Google Drive), permission-aware retrieval, evidence-backed AI summaries, MCP-based controlled tool execution, explicit human approval before external writes, durable multi-step workflow recovery, and full auditability.
+- **MVP vertical slice**: Connect Jira -> retrieve unresolved high-priority issues -> analyze recurring problems -> generate evidence-backed summary -> propose follow-up Jira tasks -> present for human approval -> execute approved actions idempotently -> record audit trail.

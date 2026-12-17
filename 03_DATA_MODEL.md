@@ -106,3 +106,13 @@ Avoid storing secrets or unnecessary sensitive payloads in tool inputs/outputs.
 - request_id, metadata_json, created_at
 
 Treat audit records as append-only for normal application roles.
+
+
+## Product & Architecture Alignment (2026-12-17)
+
+Additional tenant-scoped tables for integration-first workflows:
+- `integration_connections`: `(id, organization_id, provider, external_account_id, base_url, status, encrypted_credentials, scopes_json, created_by, last_synced_at)`
+- `oauth_states`: `(id, organization_id, user_id, provider, state_hash, code_verifier_encrypted, redirect_uri, expires_at, consumed_at)`
+- `external_items`: `(id, organization_id, connection_id, provider, item_type, external_id, title, content, status, priority, url, visibility, allowed_principals, metadata_json)`
+- `knowledge_chunks`: `(id, organization_id, external_item_id, provider, chunk_index, content, source_ref, section_title, visibility, allowed_principals, embedding vector(256))`
+- `workflow_runs` & `workflow_steps`: durable step checkpoints (`pending`, `running`, `completed`, `failed`, `awaiting_approval`).

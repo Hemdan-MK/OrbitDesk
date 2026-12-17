@@ -127,3 +127,11 @@ Consider PostgreSQL Row-Level Security as defense in depth, but do not treat it 
 - Queue duplication: make jobs idempotent.
 - Billing webhook replay: deduplicate by provider event ID.
 - Partial AI workflow: persist state so the user can see failure and retry safely.
+
+
+## Product & Architecture Alignment (2026-12-17)
+
+- **New modular packages**:
+  - `packages/auth`: scrypt password hashing, AES-256-GCM credential encryption, opaque SHA-256 tokens, RBAC policy.
+  - `packages/integrations`: SSRF-safe external adapters (Jira, Slack, Google Drive), private object storage client (S3/RustFS), text chunking, embeddings, and permission-aware `pgvector` retrieval.
+  - `packages/ai`: LLM provider adapter, untrusted context framing, prompt-injection defense, citation verifier, allowlisted tool registry, MCP JSON-RPC dispatcher, and AI evaluation suite.

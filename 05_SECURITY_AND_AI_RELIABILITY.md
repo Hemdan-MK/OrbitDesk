@@ -75,3 +75,12 @@ Track:
 - latency and token cost
 
 Do not rely solely on an LLM judge. Include deterministic checks and human-reviewed samples.
+
+
+## Product & Architecture Alignment (2026-12-17)
+
+Additional security controls for external integrations and durable workflows:
+- **Credential encryption**: OAuth/API tokens encrypted at rest via AES-256-GCM (`@orbitdesk/auth`) and never returned in API responses or logs.
+- **OAuth CSRF & PKCE**: Single-use SHA-256-hashed `oauth_states` with expiration and S256 PKCE code verifiers.
+- **SSRF protection**: All integration base URLs validated via `assertSafeExternalUrl`, blocking loopback, RFC1918 private ranges, and cloud metadata IPs (`169.254.169.254`).
+- **MCP & Approval Isolation**: MCP tool calls receive tenant/actor/role strictly from server `AuthContext`, never model output; external write tools remain `pending_approval` until an authorized human confirms.

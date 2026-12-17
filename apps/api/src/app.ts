@@ -11,22 +11,32 @@ import {
   type HealthResponse,
   type ReadinessResponse,
 } from '@orbitdesk/contracts';
+import {
+  DeterministicLocalEmbeddingProvider,
+  type EmbeddingProvider,
+} from '@orbitdesk/integrations';
 import type { AppLogger } from '@orbitdesk/observability';
 import { createErrorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { createRequestContextMiddleware } from './middleware/request-context.js';
 import { createAuditRouter } from './routes/audit.routes.js';
 import { createAuthRouter } from './routes/auth.routes.js';
+import { createIntegrationsRouter } from './routes/integrations.routes.js';
 import { createOrganizationsRouter } from './routes/organizations.routes.js';
 
 export type ReadinessChecks = Record<string, () => Promise<DependencyStatus>>;
 
 export interface CreateAppOptions {
-  config: Pick<ApiConfig, 'NODE_ENV' | 'WEB_ORIGIN'>;
+  config: Pick<ApiConfig, 'NODE_ENV' | 'WEB_ORIGIN'> & Partial<ApiConfig>;
   logger: AppLogger;
   readinessChecks: ReadinessChecks;
   pool?: Pool;
+  encryptionMasterKey?: string;
+  embeddingProvider?: EmbeddingProvider;
+  allowPrivateIntegrationUrlsForTest?: boolean;
   version?: string;
 }
+
+const DEFAULT_DEV_MASTER_KEY = 'orbitdesk-dev-only-encryption-master-key-do-not-use-in-prod';
 
 /**
  * Creates the Express application with security headers, CORS, request context, and domain routers.
@@ -36,6 +46,9 @@ export function createApp(options: CreateAppOptions): Express {
   const version = options.version ?? '0.1.0';
   const service = 'orbitdesk-api';
   const isProd = options.config.NODE_ENV === 'production';
+  const encryptionMasterKey =
+    options.encryptionMasterKey ?? options.config.ENCRYPTION_MASTER_KEY ?? DEFAULT_DEV_MASTER_KEY;
+  const embeddingProvider = options.embeddingProvider ?? new DeterministicLocalEmbeddingProvider();
 
   app.disable('x-powered-by');
   app.use(helmet());
@@ -132,6 +145,17 @@ export function createApp(options: CreateAppOptions): Express {
     v1Router.use(createAuthRouter(options.pool, isProd));
     v1Router.use(createOrganizationsRouter(options.pool));
     v1Router.use(createAuditRouter(options.pool));
+    v1Router.use(
+      createIntegrationsRouter({
+        pool: options.pool,
+        encryptionMasterKey,
+        embeddingProvider,
+        jiraOAuthClientId: options.config.JIRA_CLIENT_ID,
+        jiraOAuthClientSecret: options.config.JIRA_CLIENT_SECRET,
+        jiraOAuthRedirectUri: options.config.JIRA_REDIRECT_URI,
+        allowPrivateForTest: options.allowPrivateIntegrationUrlsForTest,
+      }),
+    );
   }
 
   app.use('/api/v1', v1Router);

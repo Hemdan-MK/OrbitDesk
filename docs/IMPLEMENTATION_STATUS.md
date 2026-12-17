@@ -5,9 +5,9 @@ Update this file as work is completed. Do not mark a milestone complete until it
 | Milestone | Status | Evidence / notes |
 |---|---|---|
 | 0. Foundation | Completed | npm workspaces monorepo, `docker-compose.yml` (`pgvector`, `redis`, `rustfs`) healthy, `0001_init_extensions.sql` applied, live API & Worker `/health` and `/ready` returned `200`. |
-| 1. Identity and tenancy | Completed | `@orbitdesk/auth` (scrypt passwords, AES-256-GCM encryption, SHA-256 opaque tokens, RBAC policy), `0002_identity_tenancy_audit.sql` applied, auth/org/invitation/audit routes implemented, real PostgreSQL integration test + `npm run check` passed (30/30 tests). |
-| 2. Jira integration & retrieval | In progress | |
-| 3. Grounded AI analysis | Not started | |
+| 1. Identity and tenancy | Completed | `@orbitdesk/auth`, `0002_identity_tenancy_audit.sql` applied, auth/org/invitation/audit routes, real PostgreSQL integration test passed. |
+| 2. Jira integration & retrieval | Completed | Aligned `00_`–`05_` and `08_` specs; created `@orbitdesk/integrations` (SSRF protection, chunking, 256-dim embeddings, Jira REST/PKCE client, permission-filtered `pgvector` retrieval); applied `0003_integrations_and_knowledge.sql`; passed `jira.integration.test.ts` + `npm run check` (35/35 tests). |
+| 3. Grounded AI analysis | In progress | |
 | 4. MCP tools & human approval | Not started | |
 | 5. Durable workflows | Not started | |
 | 6. Slack & Google Drive | Not started | |
@@ -16,11 +16,11 @@ Update this file as work is completed. Do not mark a milestone complete until it
 
 ## Decisions log
 
-- **2026-12-17 — Package manager (`npm workspaces`)**: Selected native npm workspaces (`Node v24.18.0`, `npm 11.16.0`) instead of `pnpm-workspace.yaml` suggested in `02_ARCHITECTURE.md`.
-- **2026-12-17 — Milestone 0 Core Stack & Object Storage**: Adopted TypeScript 5.8 (`NodeNext` ESM), Zod (`^3.24.2`), Pino (`^9.6.0`), `pg` (`^8.14.1`), Express 4, `ioredis` + BullMQ, React 19 + Vite 6 + Vitest 3, and `rustfs/rustfs:latest` for local S3-compatible object storage.
-- **2026-12-17 — Milestone 1 Auth & Encryption**: Implemented Node `crypto.scrypt` password hashing, opaque SHA-256-hashed session & single-use invitation tokens, AES-256-GCM envelope encryption helper for integration tokens, and server-side RBAC (`owner`, `admin`, `manager`, `member`).
+- **2026-12-17 — Package manager (`npm workspaces`)**: Selected native npm workspaces (`Node v24.18.0`, `npm 11.16.0`).
+- **2026-12-17 — Milestone 0 Core Stack & Object Storage**: TypeScript 5.8 (`NodeNext` ESM), Zod, Pino, `pg`, Express 4, `ioredis` + BullMQ, React 19 + Vite 6 + Vitest 3, and `rustfs/rustfs:latest`.
+- **2026-12-17 — Milestone 1 Auth & Encryption**: Node `crypto.scrypt`, opaque SHA-256 session/invitation tokens, AES-256-GCM encryption, server-side RBAC.
+- **2026-12-17 — Milestone 2 Alignment & Jira Integration**: Appended integration-first alignment sections to `00_`–`05_` and `08_`; enforced SSRF checks (`assertSafeExternalUrl`) and server-side ACL principal filtering (`visibility = 'org' OR allowed_principals && $2::text[]`) before `pgvector` ranking.
 
 ## Known limitations
 
 - **Git remote**: Local Git repository commits are on `main`; remote push requires configuring `origin` URL / credentials.
-- **Specification alignment**: `00_`–`05_` and `08_` alignment for Jira-first OAuth/MCP/durable-workflow capabilities will be applied as part of Milestone 2.

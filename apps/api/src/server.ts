@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseApiConfig } from '@orbitdesk/config';
+import { parseApiConfig, resolveEncryptionMasterKey } from '@orbitdesk/config';
 import { checkDatabaseHealth, closeDatabasePool, createDatabasePool } from '@orbitdesk/database';
 import { createLogger } from '@orbitdesk/observability';
 import { createApp } from './app.js';
@@ -18,6 +18,7 @@ function loadRootEnvIfPresent(): void {
 async function start(): Promise<void> {
   loadRootEnvIfPresent();
   const config = parseApiConfig();
+  const encryptionMasterKey = resolveEncryptionMasterKey(config);
   const logger = createLogger({
     service: 'orbitdesk-api',
     level: config.LOG_LEVEL,
@@ -33,6 +34,7 @@ async function start(): Promise<void> {
     config,
     logger,
     pool,
+    encryptionMasterKey,
     readinessChecks: {
       postgres: () => checkDatabaseHealth(pool),
       redis: () => checkRedisHealth(redis),

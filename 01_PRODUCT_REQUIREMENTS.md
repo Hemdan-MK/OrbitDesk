@@ -113,3 +113,10 @@ Never trust a client-provided usage value. Usage is recorded server-side. Enforc
 - Replayed billing webhooks do not duplicate subscription or payment effects.
 - Usage limits are enforced server-side.
 - Automated tests cover tenant isolation, RBAC, ingestion lifecycle, tool permissions, and webhook idempotency.
+
+
+## Product & Architecture Alignment (2026-12-17)
+
+- **Integrations**: Support OAuth2 3LO and scoped API token connections starting with Jira Cloud, then Slack and Google Drive.
+- **Permission-aware retrieval**: Synced items and knowledge chunks mirror source visibility (`org` vs `restricted` + `allowed_principals`) and are filtered server-side before reaching any model prompt.
+- **Durable workflows**: Long-running multi-step workflows (fetch -> analyze -> propose -> approve -> execute) persist run/step checkpoints in PostgreSQL and run asynchronously via BullMQ.
