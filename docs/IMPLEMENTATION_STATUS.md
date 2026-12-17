@@ -11,8 +11,8 @@ Update this file as work is completed. Do not mark a milestone complete until it
 | 4. MCP tools & human approval | Completed | Allowlisted `ToolRegistry`, Jira read/write tools, `McpServerDispatcher` (JSON-RPC 2.0), `0005_tool_executions_and_workflows.sql` applied, `tools.integration.test.ts` passed. |
 | 5. Durable workflows | Completed | `executeJiraTriageWorkflow` with per-step PostgreSQL checkpoints (`workflow_runs`, `workflow_steps`), BullMQ queue + `@orbitdesk/worker` processor, `workflows.integration.test.ts` passed. |
 | 6. Slack & Google Drive | Completed | `S3ObjectStorageClient` (`@aws-sdk/client-s3` against live RustFS), SSRF-safe `SlackClient` & `GoogleDriveClient` with channel/file ACL mirroring, `cross-platform.integration.test.ts` passed. |
-| 7. Plans, usage, billing | Completed | `0006_billing_and_usage.sql` applied (`plans`, `subscriptions`, `billing_events`, `usage_ledger`), explicit subscription state machine, server-side `assertWithinAiQuota`, raw-body HMAC-SHA256 webhook verification & deduplication (`billing.integration.test.ts`) + `npm run check` passed (47/47 tests). |
-| 8. Hardening, evals & UI | In progress | |
+| 7. Plans, usage, billing | Completed | `0006_billing_and_usage.sql` applied (`plans`, `subscriptions`, `billing_events`, `usage_ledger`), explicit subscription state machine, server-side `assertWithinAiQuota`, raw-body HMAC-SHA256 webhook verification & deduplication (`billing.integration.test.ts`). |
+| 8. Hardening, evals & UI | Completed | Versioned AI evaluation suite (`npm run eval`: 8/8 cases passed, 1.00 pass rate), multi-view React workspace (`apps/web`), idempotent demo seed (`npm run seed:demo`), `docs/OPERATIONS_RUNBOOK.md`, updated `README.md`, and `npm run check` passed (49/49 tests across 10 workspaces). |
 
 ## Decisions log
 
@@ -25,7 +25,9 @@ Update this file as work is completed. Do not mark a milestone complete until it
 - **2026-12-17 — Milestone 5 Durable Workflows**: Implemented checkpointed multi-step execution over BullMQ + Redis so completed steps are skipped on retry/resume.
 - **2026-12-17 — Milestone 6 Cross-Platform Retrieval & Storage**: Archived Drive files into private S3-compatible object storage (`forcePathStyle: true`), mirrored channel/file ACLs into `allowed_principals`, and removed objects on connection deletion.
 - **2026-12-17 — Milestone 7 Billing & Quotas**: Captured raw JSON request buffer via `express.json({ verify })` for constant-time HMAC-SHA256 webhook verification, enforced `(provider, provider_event_id)` deduplication, and gated AI/workflow routes on server-side `usage_ledger` totals.
+- **2026-12-17 — Milestone 8 Evaluations, UI & Runbooks**: Added versioned deterministic evaluation suite (`packages/ai/src/eval/`), multi-view React workspace (`apps/web`), idempotent demo seed (`scripts/seed-demo.ts`), and `docs/OPERATIONS_RUNBOOK.md`.
 
 ## Known limitations
 
-- **Git remote**: Local Git repository commits are on `main`; remote push requires configuring `origin` URL / credentials.
+- **Git remote push**: All 9 milestone commits (Milestones 0–8) are committed locally on `main`; pushing requires adding a remote repository (`git remote add origin <url>`) and authenticating with your Git host (`gh` CLI / remote URL is not configured in this environment).
+- **LLM & OAuth providers in offline/dev mode**: Configured by default to `LLM_PROVIDER=local_deterministic` unless `LLM_API_KEY` and external OAuth credentials (`JIRA_CLIENT_ID`, etc.) are supplied in `.env`.

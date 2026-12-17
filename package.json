@@ -18,10 +18,12 @@
     "format:check": "prettier --check .",
     "test": "npm run test --workspace=@orbitdesk/contracts && npm run test --workspace=@orbitdesk/config && npm run test --workspace=@orbitdesk/observability && npm run test --workspace=@orbitdesk/auth && npm run test --workspace=@orbitdesk/database && npm run test --workspace=@orbitdesk/integrations && npm run test --workspace=@orbitdesk/ai && npm run test --workspace=@orbitdesk/api && npm run test --workspace=@orbitdesk/worker && npm run test --workspace=@orbitdesk/web",
     "check": "npm run format:check && npm run lint && npm run build && npm run typecheck && npm test",
+    "eval": "npm run eval --workspace=@orbitdesk/ai",
     "dev:api": "npm run dev --workspace=@orbitdesk/api",
     "dev:worker": "npm run dev --workspace=@orbitdesk/worker",
     "dev:web": "npm run dev --workspace=@orbitdesk/web",
-    "db:migrate": "npm run db:migrate --workspace=@orbitdesk/database"
+    "db:migrate": "npm run db:migrate --workspace=@orbitdesk/database",
+    "seed:demo": "tsx scripts/seed-demo.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",
@@ -30,6 +32,7 @@
     "eslint-config-prettier": "^10.1.1",
     "eslint-plugin-react-hooks": "^5.2.0",
     "prettier": "^3.5.3",
+    "tsx": "^4.19.3",
     "typescript": "^5.8.2",
     "typescript-eslint": "^8.26.1",
     "vitest": "^3.0.9"
