@@ -13,6 +13,7 @@ import type { AppLogger } from '@orbitdesk/observability';
 import { AppError } from '../errors.js';
 import { createAuthMiddleware, requirePermission } from '../middleware/auth.js';
 import { recordAuditEvent } from '../services/audit.service.js';
+import { assertWithinAiQuota, recordUsageEvent } from '../services/billing.service.js';
 
 const RunIdParamSchema = z.object({
   runId: z.string().uuid(),
@@ -45,6 +46,8 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
         const input = ExtendedStartSchema.parse(req.body ?? {});
         const auth = req.auth!;
 
+        await assertWithinAiQuota(deps.pool, auth.organizationId);
+
         const runRes = await deps.pool.query<{ id: string; status: string; created_at: Date }>(
           `
           INSERT INTO workflow_runs (organization_id, created_by, workflow_type, status, input_json)
@@ -64,6 +67,25 @@ export function createWorkflowsRouter(deps: WorkflowsRouterDeps): Router {
           requestId: req.requestId,
           metadata: { workflowType: 'jira_triage_and_followup' },
         });
+
+        await Promise.all([
+          recordUsageEvent(deps.pool, {
+            organizationId: auth.organizationId,
+            userId: auth.userId,
+            usageType: 'workflow_run',
+            quantity: 1,
+            unit: 'run',
+            requestId: req.requestId,
+          }),
+          recordUsageEvent(deps.pool, {
+            organizationId: auth.organizationId,
+            userId: auth.userId,
+            usageType: 'ai_request',
+            quantity: 1,
+            unit: 'request',
+            requestId: req.requestId,
+          }),
+        ]);
 
         const jobPayload: JiraTriageJobPayload = {
           workflowRunId: run.id,

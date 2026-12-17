@@ -15,6 +15,7 @@ import {
 import { AppError } from '../errors.js';
 import { createAuthMiddleware, requirePermission } from '../middleware/auth.js';
 import { recordAuditEvent } from '../services/audit.service.js';
+import { assertWithinAiQuota, recordUsageEvent } from '../services/billing.service.js';
 
 const ConversationIdParamSchema = z.object({
   conversationId: z.string().uuid(),
@@ -198,6 +199,8 @@ export function createConversationsRouter(deps: ConversationsRouterDeps): Router
           throw new AppError(404, 'NOT_FOUND', 'Conversation not found');
         }
 
+        await assertWithinAiQuota(deps.pool, auth.organizationId);
+
         const principals = buildUserPrincipals({
           organizationId: auth.organizationId,
           userId: auth.userId,
@@ -279,6 +282,37 @@ export function createConversationsRouter(deps: ConversationsRouterDeps): Router
           });
 
           await client.query('COMMIT');
+
+          await Promise.all([
+            recordUsageEvent(deps.pool, {
+              organizationId: auth.organizationId,
+              userId: auth.userId,
+              usageType: 'ai_request',
+              quantity: 1,
+              unit: 'request',
+              model: aiResult.model,
+              requestId: req.requestId,
+            }),
+            recordUsageEvent(deps.pool, {
+              organizationId: auth.organizationId,
+              userId: auth.userId,
+              usageType: 'tokens_input',
+              quantity: aiResult.tokenInput,
+              unit: 'token',
+              model: aiResult.model,
+              requestId: req.requestId,
+            }),
+            recordUsageEvent(deps.pool, {
+              organizationId: auth.organizationId,
+              userId: auth.userId,
+              usageType: 'tokens_output',
+              quantity: aiResult.tokenOutput,
+              unit: 'token',
+              model: aiResult.model,
+              requestId: req.requestId,
+            }),
+          ]);
+
           const msgRow = assistantMsgRes.rows[0]!;
           res.status(201).json(
             buildSuccessResponse(

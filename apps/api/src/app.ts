@@ -28,6 +28,7 @@ import { createErrorHandler, notFoundHandler } from './middleware/error-handler.
 import { createRequestContextMiddleware } from './middleware/request-context.js';
 import { createAuditRouter } from './routes/audit.routes.js';
 import { createAuthRouter } from './routes/auth.routes.js';
+import { createBillingRouter } from './routes/billing.routes.js';
 import { createConversationsRouter } from './routes/conversations.routes.js';
 import { createIntegrationsRouter } from './routes/integrations.routes.js';
 import { createOrganizationsRouter } from './routes/organizations.routes.js';
@@ -45,6 +46,7 @@ export interface CreateAppOptions {
   workflowQueue?: Pick<Queue<JiraTriageJobPayload>, 'add'>;
   objectStorage?: ObjectStorageClient;
   encryptionMasterKey?: string;
+  paymentWebhookSecret?: string;
   embeddingProvider?: EmbeddingProvider;
   llmProvider?: LlmProvider;
   allowPrivateIntegrationUrlsForTest?: boolean;
@@ -52,6 +54,7 @@ export interface CreateAppOptions {
 }
 
 const DEFAULT_DEV_MASTER_KEY = 'orbitdesk-dev-only-encryption-master-key-do-not-use-in-prod';
+const DEFAULT_DEV_WEBHOOK_SECRET = 'whsec_orbitdesk_local_dev_only';
 
 function resolveLlmProvider(config: CreateAppOptions['config']): LlmProvider {
   if (config.LLM_PROVIDER === 'openai' && config.LLM_API_KEY) {
@@ -73,6 +76,10 @@ export function createApp(options: CreateAppOptions): Express {
   const isProd = options.config.NODE_ENV === 'production';
   const encryptionMasterKey =
     options.encryptionMasterKey ?? options.config.ENCRYPTION_MASTER_KEY ?? DEFAULT_DEV_MASTER_KEY;
+  const paymentWebhookSecret =
+    options.paymentWebhookSecret ??
+    options.config.PAYMENT_WEBHOOK_SECRET ??
+    DEFAULT_DEV_WEBHOOK_SECRET;
   const embeddingProvider = options.embeddingProvider ?? new DeterministicLocalEmbeddingProvider();
   const llmProvider = options.llmProvider ?? resolveLlmProvider(options.config);
 
@@ -84,7 +91,14 @@ export function createApp(options: CreateAppOptions): Express {
       credentials: true,
     }),
   );
-  app.use(express.json({ limit: '1mb' }));
+  app.use(
+    express.json({
+      limit: '1mb',
+      verify: (req, _res, buf) => {
+        (req as Request & { rawBody?: Buffer }).rawBody = buf;
+      },
+    }),
+  );
   app.use(createRequestContextMiddleware(options.logger));
 
   const apiLimiter = rateLimit({
@@ -211,6 +225,12 @@ export function createApp(options: CreateAppOptions): Express {
         llmProvider,
         workflowQueue: options.workflowQueue,
         allowPrivateForTest: options.allowPrivateIntegrationUrlsForTest,
+      }),
+    );
+    v1Router.use(
+      createBillingRouter({
+        pool: options.pool,
+        webhookSecret: paymentWebhookSecret,
       }),
     );
   }
