@@ -58,3 +58,12 @@ export {
   type ObjectStorageClient,
   type S3ObjectStorageOptions,
 } from './storage.js';
+export {
+  syncDueConnections,
+  syncIntegrationConnection,
+  upsertNormalizedItems,
+  type StoredIntegrationConnection,
+  type SyncConnectionResult,
+  type SyncDueConnectionsResult,
+  type UpsertNormalizedItemsResult,
+} from './sync.js';

@@ -28,8 +28,9 @@ export function ReportsPage() {
           {reports.map((wf) => (
             <Card key={wf.id} as="article" className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-semibold text-slate-900">
-                  {wf.workflowType} · <code className="text-xs">{wf.id.slice(0, 8)}</code>
+                <h2 className="text-base font-semibold orbit-text-primary">
+                  {wf.workflowType} ·{' '}
+                  <code className="font-mono text-xs text-cyan-400">{wf.id.slice(0, 8)}</code>
                 </h2>
                 <Badge tone={statusToBadgeTone(wf.status)}>{wf.status}</Badge>
               </div>

@@ -55,7 +55,7 @@ export async function startOrbitDeskStack(options?: {
     DATABASE_URL:
       process.env.DATABASE_URL ??
       'postgresql://orbitdesk:orbitdesk_dev_only@127.0.0.1:5432/orbitdesk',
-    REDIS_URL: process.env.REDIS_URL ?? 'redis://127.0.0.1:6379',
+    REDIS_URL: process.env.REDIS_URL ?? 'redis://127.0.0.1:6379/2',
     OBJECT_STORAGE_ENDPOINT: process.env.OBJECT_STORAGE_ENDPOINT ?? 'http://127.0.0.1:9010',
     OBJECT_STORAGE_BUCKET: process.env.OBJECT_STORAGE_BUCKET ?? 'orbitdesk-dev',
     OBJECT_STORAGE_ACCESS_KEY: process.env.OBJECT_STORAGE_ACCESS_KEY ?? 'orbitdesk',
@@ -66,6 +66,7 @@ export async function startOrbitDeskStack(options?: {
     ENCRYPTION_MASTER_KEY:
       process.env.ENCRYPTION_MASTER_KEY ?? 'e2e-encryption-master-key-min-32-chars!!',
     LLM_PROVIDER: 'local_deterministic',
+    EMBEDDING_PROVIDER: 'local_deterministic',
     PORT: String(apiPort),
     WORKER_HEALTH_PORT: String(workerPort),
     WEB_ORIGIN: webUrl,

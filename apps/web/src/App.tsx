@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { ApprovalCenterPage } from './pages/ApprovalCenterPage';
 import { AssistantPage } from './pages/AssistantPage';
 import { AuditLogsPage } from './pages/AuditLogsPage';
@@ -22,8 +23,11 @@ const DEFAULT_API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localh
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { session } = useAuth();
+  const location = useLocation();
   if (!session) {
-    return <Navigate to="/login" replace />;
+    return (
+      <Navigate to="/login" state={{ from: `${location.pathname}${location.search}` }} replace />
+    );
   }
   return <>{children}</>;
 }
@@ -50,35 +54,37 @@ export function App({ apiBaseUrl = DEFAULT_API_BASE_URL }: { apiBaseUrl?: string
   );
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider apiBaseUrl={apiBaseUrl}>
-        <Routes>
-          <Route path="/login" element={<PublicOnlyAuth mode="login" />} />
-          <Route path="/register" element={<PublicOnlyAuth mode="register" />} />
-          <Route
-            element={
-              <RequireAuth>
-                <AppShell />
-              </RequireAuth>
-            }
-          >
-            <Route path="/" element={<DashboardPage />} />
-            <Route path="/onboarding" element={<OnboardingPage />} />
-            <Route path="/assistant" element={<AssistantPage />} />
-            <Route path="/integrations" element={<IntegrationsPage />} />
-            <Route path="/knowledge" element={<KnowledgePage />} />
-            <Route path="/workflows" element={<WorkflowsPage />} />
-            <Route path="/approvals" element={<ApprovalCenterPage />} />
-            <Route path="/reports" element={<ReportsPage />} />
-            <Route path="/settings/organization" element={<OrgSettingsPage />} />
-            <Route path="/settings/profile" element={<ProfileSettingsPage />} />
-            <Route path="/settings/team" element={<TeamPage />} />
-            <Route path="/billing" element={<BillingPage />} />
-            <Route path="/audit" element={<AuditLogsPage />} />
-          </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </AuthProvider>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider apiBaseUrl={apiBaseUrl}>
+          <Routes>
+            <Route path="/login" element={<PublicOnlyAuth mode="login" />} />
+            <Route path="/register" element={<PublicOnlyAuth mode="register" />} />
+            <Route
+              element={
+                <RequireAuth>
+                  <AppShell />
+                </RequireAuth>
+              }
+            >
+              <Route path="/" element={<DashboardPage />} />
+              <Route path="/onboarding" element={<OnboardingPage />} />
+              <Route path="/assistant" element={<AssistantPage />} />
+              <Route path="/integrations" element={<IntegrationsPage />} />
+              <Route path="/knowledge" element={<KnowledgePage />} />
+              <Route path="/workflows" element={<WorkflowsPage />} />
+              <Route path="/approvals" element={<ApprovalCenterPage />} />
+              <Route path="/reports" element={<ReportsPage />} />
+              <Route path="/settings/organization" element={<OrgSettingsPage />} />
+              <Route path="/settings/profile" element={<ProfileSettingsPage />} />
+              <Route path="/settings/team" element={<TeamPage />} />
+              <Route path="/billing" element={<BillingPage />} />
+              <Route path="/audit" element={<AuditLogsPage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </AuthProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 }

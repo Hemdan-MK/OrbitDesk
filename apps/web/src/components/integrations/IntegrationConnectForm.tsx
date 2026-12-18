@@ -101,7 +101,7 @@ export function IntegrationConnectForm({
       <form onSubmit={(e) => void handleConnect(e)} className="grid gap-3 sm:grid-cols-3">
         {activeForm === 'jira' && (
           <>
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            <label className="flex flex-col gap-1.5 text-sm font-medium orbit-label">
               Jira Site URL
               <input
                 type="url"
@@ -109,10 +109,10 @@ export function IntegrationConnectForm({
                 value={jiraUrl}
                 onChange={(e) => setJiraUrl(e.target.value)}
                 placeholder="https://your-site.atlassian.net"
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="rounded-xl px-3 py-2 text-sm"
               />
             </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            <label className="flex flex-col gap-1.5 text-sm font-medium orbit-label">
               Jira Account Email
               <input
                 type="email"
@@ -120,17 +120,17 @@ export function IntegrationConnectForm({
                 value={jiraEmail}
                 onChange={(e) => setJiraEmail(e.target.value)}
                 placeholder="ops@company.com"
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="rounded-xl px-3 py-2 text-sm"
               />
             </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            <label className="flex flex-col gap-1.5 text-sm font-medium orbit-label">
               Jira API Token
               <input
                 type="password"
                 required
                 value={jiraToken}
                 onChange={(e) => setJiraToken(e.target.value)}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="rounded-xl px-3 py-2 text-sm"
               />
             </label>
           </>
@@ -138,17 +138,17 @@ export function IntegrationConnectForm({
 
         {activeForm === 'slack' && (
           <>
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            <label className="flex flex-col gap-1.5 text-sm font-medium orbit-label">
               Slack API URL
               <input
                 type="url"
                 required
                 value={slackUrl}
                 onChange={(e) => setSlackUrl(e.target.value)}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="rounded-xl px-3 py-2 text-sm"
               />
             </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700 sm:col-span-2">
+            <label className="flex flex-col gap-1.5 text-sm font-medium orbit-label sm:col-span-2">
               Slack Bot Token
               <input
                 type="password"
@@ -156,7 +156,7 @@ export function IntegrationConnectForm({
                 value={slackToken}
                 onChange={(e) => setSlackToken(e.target.value)}
                 placeholder="xoxb-..."
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="rounded-xl px-3 py-2 text-sm"
               />
             </label>
           </>
@@ -164,24 +164,24 @@ export function IntegrationConnectForm({
 
         {activeForm === 'google_drive' && (
           <>
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            <label className="flex flex-col gap-1.5 text-sm font-medium orbit-label">
               Google API URL
               <input
                 type="url"
                 required
                 value={driveUrl}
                 onChange={(e) => setDriveUrl(e.target.value)}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="rounded-xl px-3 py-2 text-sm"
               />
             </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700 sm:col-span-2">
+            <label className="flex flex-col gap-1.5 text-sm font-medium orbit-label sm:col-span-2">
               OAuth Access Token
               <input
                 type="password"
                 required
                 value={driveToken}
                 onChange={(e) => setDriveToken(e.target.value)}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="rounded-xl px-3 py-2 text-sm"
               />
             </label>
           </>
@@ -189,17 +189,17 @@ export function IntegrationConnectForm({
 
         {activeForm === 'github' && (
           <>
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            <label className="flex flex-col gap-1.5 text-sm font-medium orbit-label">
               GitHub API URL
               <input
                 type="url"
                 required
                 value={ghUrl}
                 onChange={(e) => setGhUrl(e.target.value)}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="rounded-xl px-3 py-2 text-sm"
               />
             </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            <label className="flex flex-col gap-1.5 text-sm font-medium orbit-label">
               Owner / Org
               <input
                 type="text"
@@ -207,10 +207,10 @@ export function IntegrationConnectForm({
                 value={ghOwner}
                 onChange={(e) => setGhOwner(e.target.value)}
                 placeholder="acme"
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="rounded-xl px-3 py-2 text-sm"
               />
             </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            <label className="flex flex-col gap-1.5 text-sm font-medium orbit-label">
               Repository
               <input
                 type="text"
@@ -218,17 +218,17 @@ export function IntegrationConnectForm({
                 value={ghRepo}
                 onChange={(e) => setGhRepo(e.target.value)}
                 placeholder="payments"
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="rounded-xl px-3 py-2 text-sm"
               />
             </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700 sm:col-span-3">
+            <label className="flex flex-col gap-1.5 text-sm font-medium orbit-label sm:col-span-3">
               Personal Access / App Token
               <input
                 type="password"
                 required
                 value={ghToken}
                 onChange={(e) => setGhToken(e.target.value)}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="rounded-xl px-3 py-2 text-sm"
               />
             </label>
           </>

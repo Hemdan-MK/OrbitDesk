@@ -8,6 +8,7 @@ import {
   Card,
   CardTitle,
   PageHeader,
+  ProgressBar,
   StatCard,
   statusToBadgeTone,
 } from '../components/ui';
@@ -31,21 +32,23 @@ export function DashboardPage() {
         title="Operations Dashboard"
         description={
           <>
-            Organization: <strong>{session?.activeOrganization.name}</strong> · Role:{' '}
-            <span className="font-mono">{session?.activeOrganization.role}</span>
+            Organization:{' '}
+            <strong className="orbit-text-primary">{session?.activeOrganization.name}</strong> ·
+            Role:{' '}
+            <span className="font-mono text-cyan-400">{session?.activeOrganization.role}</span>
           </>
         }
         actions={
           <>
             <Link
               to="/workflows"
-              className="rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+              className="rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 px-3.5 py-2 text-sm font-semibold text-white transition hover:from-indigo-500 hover:to-cyan-500"
             >
               New Workflow
             </Link>
             <Link
               to="/approvals"
-              className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              className="orbit-subsurface rounded-xl px-3.5 py-2 text-sm font-semibold orbit-text-primary transition hover:border-indigo-400/50"
             >
               Approval Center
             </Link>
@@ -53,7 +56,9 @@ export function DashboardPage() {
         }
       />
 
-      {overviewQuery.isPending && <p className="text-sm text-slate-600">Loading workspace KPIs…</p>}
+      {overviewQuery.isPending && (
+        <p className="text-sm orbit-text-secondary">Loading workspace KPIs…</p>
+      )}
       {overviewQuery.error && <AlertBanner tone="error">{overviewQuery.error.message}</AlertBanner>}
 
       {data && (
@@ -71,7 +76,7 @@ export function DashboardPage() {
             label="Pending Approvals"
             value={data.pendingApprovals}
             subtext="Awaiting human sign-off before external writes"
-            accentClass="text-amber-700"
+            accentClass="text-amber-400"
             icon={<CheckCircle2 className="h-4 w-4" />}
           />
 
@@ -85,7 +90,19 @@ export function DashboardPage() {
           <StatCard
             label="AI Usage & Latency"
             value={`${data.aiMetrics.monthlyAiRequests} / ${data.aiMetrics.monthlyAiLimit}`}
-            subtext={`Avg ${data.aiMetrics.avgLatencyMs} ms · Est. $${data.aiMetrics.estimatedCostUsd.toFixed(4)}${data.aiMetrics.aiProvider ? ` · ${data.aiMetrics.aiProvider}` : ''}`}
+            subtext={
+              <div className="space-y-1.5">
+                <ProgressBar
+                  value={data.aiMetrics.monthlyAiRequests}
+                  max={data.aiMetrics.monthlyAiLimit}
+                />
+                <span>
+                  Avg {data.aiMetrics.avgLatencyMs} ms · Est. $
+                  {data.aiMetrics.estimatedCostUsd.toFixed(4)}
+                  {data.aiMetrics.aiProvider ? ` · ${data.aiMetrics.aiProvider}` : ''}
+                </span>
+              </div>
+            }
             icon={<Bot className="h-4 w-4" />}
           />
         </div>
@@ -95,23 +112,23 @@ export function DashboardPage() {
         <Card as="section">
           <CardTitle className="mb-3">Recent Workflows &amp; Reports</CardTitle>
           {data.recentWorkflows.length === 0 ? (
-            <p className="text-sm text-slate-500">
+            <p className="text-sm orbit-text-muted">
               No workflow runs yet. Connect Jira or launch a triage workflow to see reports here.
             </p>
           ) : (
-            <ul className="divide-y divide-slate-200">
+            <ul className="divide-y divide-[var(--border-subtle)]">
               {data.recentWorkflows.map((wf) => (
                 <li
                   key={wf.id}
                   className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-slate-800">{wf.workflowType}</span>
+                    <span className="font-semibold orbit-text-primary">{wf.workflowType}</span>
                     <Badge tone={statusToBadgeTone(wf.status)}>{wf.status}</Badge>
                   </div>
-                  <div className="flex items-center gap-3 text-xs text-slate-500">
-                    {wf.latencyMs !== null && <span>{wf.latencyMs} ms</span>}
-                    <Link to="/reports" className="font-medium text-indigo-600 hover:underline">
+                  <div className="flex items-center gap-3 text-xs orbit-text-secondary">
+                    {wf.latencyMs !== null && <span className="font-mono">{wf.latencyMs} ms</span>}
+                    <Link to="/reports" className="font-medium text-cyan-400 hover:underline">
                       View Report
                     </Link>
                   </div>

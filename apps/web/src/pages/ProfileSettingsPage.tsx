@@ -33,15 +33,15 @@ export function ProfileSettingsPage() {
       {saved && <AlertBanner tone="success">{saved}</AlertBanner>}
       <Card className="max-w-md">
         <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
-          <p className="text-xs text-slate-500">Email: {session?.user.email}</p>
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+          <p className="font-mono text-xs orbit-text-muted">Email: {session?.user.email}</p>
+          <label className="flex flex-col gap-1.5 text-sm font-medium orbit-label">
             Display Name
             <input
               type="text"
               required
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="rounded-xl px-3 py-2 text-sm"
             />
           </label>
           <Button type="submit">Save Profile</Button>

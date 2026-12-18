@@ -162,4 +162,39 @@ describe('Milestone 7: Plans, Usage Quotas & Signed Idempotent Billing Webhooks'
     );
     expect(billingAudits).toHaveLength(1);
   });
+
+  it('completes stripe_test checkout via signed internal webhook and upgrades organization to pro', async () => {
+    const suffix = randomUUID().slice(0, 8);
+    const reg = await request(app)
+      .post('/api/v1/auth/register')
+      .send({
+        email: `test-checkout-${suffix}@example.com`,
+        password: 'StrongPassword123!',
+        displayName: 'Test Checkout Owner',
+        organizationName: `Checkout Org ${suffix}`,
+      })
+      .expect(201);
+
+    const token = reg.body.data.token as string;
+    const checkoutRes = await request(app)
+      .post('/api/v1/billing/checkout')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ planCode: 'pro' })
+      .expect(200);
+
+    expect(checkoutRes.body.data.status).toBe('awaiting_webhook_confirmation');
+    expect(checkoutRes.body.data.paymentProvider).toBe('stripe_test');
+
+    const completeRes = await request(app)
+      .post('/api/v1/billing/checkout/complete-test')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        checkoutSessionId: checkoutRes.body.data.checkoutSessionId,
+        planCode: 'pro',
+      })
+      .expect(200);
+
+    expect(completeRes.body.data.subscription.planCode).toBe('pro');
+    expect(completeRes.body.data.webhook.status).toBe('processed');
+  });
 });

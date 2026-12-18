@@ -94,6 +94,7 @@ async function start(): Promise<void> {
       embeddingProvider: resolveEmbeddingProvider(config),
       llmProvider: resolveWorkerLlmProvider(config),
       allowPrivateForTest: config.NODE_ENV === 'test',
+      autoSyncIntervalMinutes: config.NODE_ENV === 'test' ? 0 : config.AUTO_SYNC_INTERVAL_MINUTES,
     },
   });
 

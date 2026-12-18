@@ -9,10 +9,16 @@ import {
   ensureOrganizationSubscription,
   getMonthlyUsageSummary,
   processBillingWebhook,
+  signStripeStyleWebhook,
   verifyStripeStyleWebhook,
 } from '../services/billing.service.js';
 
 const CheckoutRequestSchema = z.object({
+  planCode: z.enum(['free', 'pro']).default('pro'),
+});
+
+const CompleteTestCheckoutSchema = z.object({
+  checkoutSessionId: z.string().trim().min(1).max(160),
   planCode: z.enum(['free', 'pro']).default('pro'),
 });
 
@@ -35,11 +41,15 @@ const WebhookPayloadSchema = z.object({
 export interface BillingRouterDeps {
   pool: Pool;
   webhookSecret: string;
+  paymentProvider?: string;
+  nodeEnv?: string;
 }
 
 export function createBillingRouter(deps: BillingRouterDeps): Router {
   const router = Router();
   const requireAuth = createAuthMiddleware(deps.pool);
+  const paymentProvider = deps.paymentProvider ?? 'stripe_test';
+  const nodeEnv = deps.nodeEnv ?? 'development';
 
   router.get(
     '/billing/subscription',
@@ -109,6 +119,66 @@ export function createBillingRouter(deps: BillingRouterDeps): Router {
               checkoutSessionId: `cs_test_${req.requestId}`,
               targetPlanCode: input.planCode,
               status: 'awaiting_webhook_confirmation',
+              paymentProvider,
+            },
+            req.requestId,
+          ),
+        );
+      })().catch(next);
+    },
+  );
+
+  router.post(
+    '/billing/checkout/complete-test',
+    requireAuth,
+    requirePermission('billing:manage'),
+    (req, res, next) => {
+      void (async () => {
+        if (nodeEnv === 'production' || paymentProvider !== 'stripe_test') {
+          throw new AppError(
+            400,
+            'VALIDATION_ERROR',
+            'Interactive test checkout completion is only available in non-production stripe_test mode',
+          );
+        }
+
+        const input = CompleteTestCheckoutSchema.parse(req.body ?? {});
+        const payload = {
+          id: `evt_test_${input.checkoutSessionId}`,
+          type: 'checkout.session.completed' as const,
+          data: {
+            organizationId: req.auth!.organizationId,
+            planCode: input.planCode,
+            providerCustomerId: `cus_test_${req.auth!.organizationId.slice(0, 8)}`,
+            providerSubscriptionId: `sub_test_${input.checkoutSessionId.slice(0, 24)}`,
+          },
+        };
+
+        const rawString = JSON.stringify(payload);
+        const rawBody = Buffer.from(rawString, 'utf8');
+        const signature = signStripeStyleWebhook(rawString, deps.webhookSecret);
+        if (!verifyStripeStyleWebhook(rawBody, signature, deps.webhookSecret)) {
+          throw new AppError(500, 'INTERNAL_ERROR', 'Failed to sign test billing webhook');
+        }
+
+        const webhookResult = await processBillingWebhook(deps.pool, {
+          provider: 'stripe_test',
+          providerEventId: payload.id,
+          eventType: payload.type,
+          rawBody,
+          data: payload.data,
+          requestId: req.requestId,
+        });
+        const subscription = await ensureOrganizationSubscription(
+          deps.pool,
+          req.auth!.organizationId,
+        );
+
+        res.status(200).json(
+          buildSuccessResponse(
+            {
+              webhook: webhookResult,
+              subscription,
             },
             req.requestId,
           ),

@@ -20,10 +20,13 @@ function loadRootEnvIfPresent(): void {
 
 function parseRedisConnection(redisUrl: string) {
   const parsed = new URL(redisUrl);
+  const dbMatch = /^\/(\d+)$/.exec(parsed.pathname);
+  const db = dbMatch ? Number(dbMatch[1]) : undefined;
   return {
     host: parsed.hostname,
     port: Number(parsed.port || 6379),
     ...(parsed.password ? { password: decodeURIComponent(parsed.password) } : {}),
+    ...(db !== undefined ? { db } : {}),
     maxRetriesPerRequest: null,
   };
 }

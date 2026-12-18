@@ -73,18 +73,22 @@ export function ApprovalCenterPage() {
             <Card key={exec.id} as="article" className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-base font-semibold text-slate-900">{exec.toolName}</span>
+                  <span className="font-mono text-base font-semibold text-cyan-400">
+                    {exec.toolName}
+                  </span>
                   <Badge tone={statusToBadgeTone(exec.status)}>{exec.status}</Badge>
                 </div>
-                <span className="text-xs text-slate-500">Expires: {exec.expiresAt}</span>
+                <span className="font-mono text-xs orbit-text-muted">
+                  Expires: {exec.expiresAt}
+                </span>
               </div>
 
-              <pre className="overflow-x-auto rounded-lg bg-slate-50 p-3 text-xs text-slate-700">
+              <pre className="orbit-subsurface overflow-x-auto rounded-xl p-3 font-mono text-xs orbit-text-primary">
                 {JSON.stringify(exec.input, null, 2)}
               </pre>
 
               {exec.output !== null && exec.output !== undefined && (
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-900">
+                <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 font-mono text-xs text-emerald-400">
                   <strong>Execution Output:</strong> {JSON.stringify(exec.output)}
                 </div>
               )}

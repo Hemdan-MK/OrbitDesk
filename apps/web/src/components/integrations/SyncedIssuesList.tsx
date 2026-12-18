@@ -6,17 +6,18 @@ export function SyncedIssuesList({ issues }: { issues: JiraIssueItem[] }) {
     <Card as="section">
       <CardTitle className="mb-3">Synced Jira Issues ({issues.length})</CardTitle>
       {issues.length === 0 ? (
-        <p className="text-sm text-slate-500">Sync a Jira connection to view indexed issues.</p>
+        <p className="text-sm orbit-text-muted">Sync a Jira connection to view indexed issues.</p>
       ) : (
         <ul className="space-y-2 text-sm">
           {issues.map((issue) => (
             <li
               key={issue.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5"
+              className="orbit-subsurface flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-2.5"
             >
               <div>
-                <strong className="text-slate-900">{issue.key}</strong> ·{' '}
-                <span className="text-slate-800">{issue.title}</span>
+                <strong className="font-mono text-cyan-400">{issue.key}</strong>{' '}
+                <span className="orbit-text-muted">·</span>{' '}
+                <span className="orbit-text-primary">{issue.title}</span>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 <Badge

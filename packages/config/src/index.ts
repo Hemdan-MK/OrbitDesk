@@ -66,6 +66,7 @@ const ApiConfigSchema = BaseConfigSchema.extend({
   PAYMENT_PROVIDER: z.string().default('stripe_test'),
   PAYMENT_API_KEY: z.string().optional(),
   PAYMENT_WEBHOOK_SECRET: z.string().optional(),
+  AUTO_SYNC_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).default(15),
 }).superRefine((data, ctx) => {
   if (data.NODE_ENV === 'production') {
     if (!data.SESSION_SECRET || data.SESSION_SECRET.length < 32) {
@@ -101,6 +102,7 @@ const WorkerConfigSchema = BaseConfigSchema.extend({
   LLM_MODEL: z.string().optional(),
   EMBEDDING_PROVIDER: z.string().optional(),
   EMBEDDING_MODEL: z.string().optional(),
+  AUTO_SYNC_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).default(15),
 });
 
 export type ApiConfig = z.infer<typeof ApiConfigSchema>;

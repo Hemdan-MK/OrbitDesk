@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { logoutUser, type AuthSession } from '../lib/api';
 
 const STORAGE_KEY = 'orbitdesk_session_v1';
@@ -14,9 +14,17 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 function loadStoredSession(): AuthSession | null {
   try {
-    const raw = window.sessionStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as AuthSession;
+    const localRaw = window.localStorage.getItem(STORAGE_KEY);
+    if (localRaw) {
+      return JSON.parse(localRaw) as AuthSession;
+    }
+    const legacyRaw = window.sessionStorage.getItem(STORAGE_KEY);
+    if (legacyRaw) {
+      window.localStorage.setItem(STORAGE_KEY, legacyRaw);
+      window.sessionStorage.removeItem(STORAGE_KEY);
+      return JSON.parse(legacyRaw) as AuthSession;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -31,14 +39,33 @@ export function AuthProvider({
 }) {
   const [session, setSessionState] = useState<AuthSession | null>(() => loadStoredSession());
 
+  useEffect(() => {
+    function handleStorage(event: StorageEvent) {
+      if (event.key !== STORAGE_KEY) return;
+      if (!event.newValue) {
+        setSessionState(null);
+        return;
+      }
+      try {
+        setSessionState(JSON.parse(event.newValue) as AuthSession);
+      } catch {
+        setSessionState(null);
+      }
+    }
+
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
   const setSession = (next: AuthSession | null) => {
     setSessionState(next);
     try {
       if (next) {
-        window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       } else {
-        window.sessionStorage.removeItem(STORAGE_KEY);
+        window.localStorage.removeItem(STORAGE_KEY);
       }
+      window.sessionStorage.removeItem(STORAGE_KEY);
     } catch {
       // Ignore storage errors in restricted contexts.
     }

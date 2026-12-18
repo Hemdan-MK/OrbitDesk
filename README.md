@@ -67,7 +67,7 @@ scripts/
    EMBEDDING_MODEL=gemini-embedding-001
    ```
 
-   Restart the API and worker after changing `.env`, and click **Sync** on existing integrations in `/integrations` so previously stored deterministic vectors are re-embedded with 256-dim Gemini MRL vectors (`RETRIEVAL_DOCUMENT` / `RETRIEVAL_QUERY`).
+   Restart the API and worker after changing `.env`, and run `npm run db:reembed` (or click **Sync All Now** in `/integrations`) so previously stored deterministic vectors are re-embedded with 256-dim Gemini MRL vectors (`RETRIEVAL_DOCUMENT` / `RETRIEVAL_QUERY`). Background auto-sync runs automatically in `@orbitdesk/worker` every `AUTO_SYNC_INTERVAL_MINUTES` minutes (default `15`).
 
 2. Start PostgreSQL (`pgvector`), Redis, and RustFS object storage (S3 on host port `9010`, console on `9011`):
 
@@ -124,7 +124,7 @@ scripts/
 
 ## Frontend Routes (`apps/web`)
 
-The React 19 workspace (`React Router`, `TanStack Query`, `React Hook Form` + `Zod`, `Tailwind CSS`) exposes all 13 enterprise screens:
+The Obsidian Cyber-Command React 19 workspace (`React Router`, `TanStack Query`, `React Hook Form` + `Zod`, `Tailwind CSS`) includes Dark/Light theme switching, a `Ctrl+K` Command Palette, cross-tab `localStorage` session synchronization with redirect-back, interactive `stripe_test` checkout completion, and exposes all 13 enterprise screens:
 
 - `/login` & `/register` — authentication and organization onboarding
 - `/`, `/onboarding` — operational KPI dashboard & guided checklist

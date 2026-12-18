@@ -29,13 +29,14 @@ export function AuditLogsPage() {
           {events.map((evt) => (
             <li
               key={evt.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-xs"
+              className="orbit-surface flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 text-sm"
             >
               <div>
-                <strong className="text-slate-900">{evt.action}</strong> ·{' '}
-                <span className="text-slate-600">{evt.resourceType}</span>
+                <strong className="font-mono text-cyan-400">{evt.action}</strong>{' '}
+                <span className="orbit-text-muted">·</span>{' '}
+                <span className="orbit-text-secondary">{evt.resourceType}</span>
               </div>
-              <div className="font-mono text-xs text-slate-500">{evt.createdAt}</div>
+              <div className="font-mono text-xs orbit-text-muted">{evt.createdAt}</div>
             </li>
           ))}
         </ul>

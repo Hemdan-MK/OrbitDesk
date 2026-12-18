@@ -71,6 +71,7 @@ export interface JiraIssueItem {
 }
 
 export interface KnowledgeStatus {
+  autoSyncIntervalMinutes?: number;
   itemsByProvider: Record<string, number>;
   chunksByProvider: Record<string, number>;
   connections: Array<{
@@ -79,6 +80,7 @@ export interface KnowledgeStatus {
     displayName: string;
     status: string;
     lastSyncedAt: string | null;
+    nextSyncDueAt?: string | null;
   }>;
 }
 
@@ -479,6 +481,16 @@ export function syncConnection(
   );
 }
 
+export function syncAllIntegrations(baseUrl: string, token: string) {
+  return apiRequest<{
+    attempted: number;
+    succeeded: number;
+    failed: number;
+    syncedCount: number;
+    chunkCount: number;
+  }>(baseUrl, '/api/v1/integrations/sync-all', { method: 'POST', token, body: {} });
+}
+
 export function deleteConnection(baseUrl: string, token: string, connectionId: string) {
   return apiRequest(baseUrl, `/api/v1/integrations/${connectionId}`, {
     method: 'DELETE',
@@ -625,11 +637,28 @@ export function fetchBillingSnapshot(baseUrl: string, token: string) {
 }
 
 export function initiateCheckout(baseUrl: string, token: string, planCode: 'free' | 'pro') {
-  return apiRequest<{ checkoutSessionId: string; targetPlanCode: string; status: string }>(
-    baseUrl,
-    '/api/v1/billing/checkout',
-    { method: 'POST', token, body: { planCode } },
-  );
+  return apiRequest<{
+    checkoutSessionId: string;
+    targetPlanCode: string;
+    status: string;
+    paymentProvider?: string;
+  }>(baseUrl, '/api/v1/billing/checkout', { method: 'POST', token, body: { planCode } });
+}
+
+export function completeTestCheckout(
+  baseUrl: string,
+  token: string,
+  checkoutSessionId: string,
+  planCode: 'free' | 'pro' = 'pro',
+) {
+  return apiRequest<{
+    webhook: { deduplicated: boolean; status: string };
+    subscription: { planCode: string; planName: string; status: string };
+  }>(baseUrl, '/api/v1/billing/checkout/complete-test', {
+    method: 'POST',
+    token,
+    body: { checkoutSessionId, planCode },
+  });
 }
 
 export function cancelSubscription(baseUrl: string, token: string) {

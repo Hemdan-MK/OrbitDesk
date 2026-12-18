@@ -17,6 +17,7 @@ function jsonResponse(data: unknown, status = 200) {
 describe('@orbitdesk/web App', () => {
   afterEach(() => {
     cleanup();
+    window.localStorage.clear();
     window.sessionStorage.clear();
     vi.restoreAllMocks();
   });
@@ -349,5 +350,61 @@ describe('@orbitdesk/web App', () => {
     expect(screen.getByText('Recommendations')).toBeInTheDocument();
     expect(screen.getByText('Unknowns')).toBeInTheDocument();
     expect(screen.getByText(/OPS-101 reports checkout webhook 504 timeout/i)).toBeInTheDocument();
+  });
+
+  it('persists session in localStorage across tabs and syncs via storage events', async () => {
+    const seededSession = {
+      token: 'tok-cross-tab',
+      user: { id: 'u1', email: 'owner@orbitdesk.test', displayName: 'Tab Owner' },
+      activeOrganization: {
+        id: 'org-1',
+        name: 'Orbit Org',
+        slug: 'orbit-org',
+        role: 'owner',
+      },
+    };
+    window.localStorage.setItem('orbitdesk_session_v1', JSON.stringify(seededSession));
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/organizations')) {
+        return jsonResponse({
+          organizations: [seededSession.activeOrganization],
+          activeOrganizationId: 'org-1',
+        });
+      }
+      if (url.endsWith('/api/v1/billing/usage')) {
+        return jsonResponse({
+          planCode: 'free',
+          limits: { aiRequestsPerMonth: 25, maxSeats: 3, maxStorageBytes: 50_000_000 },
+          usage: { aiRequests: 1, tokensInput: 100, tokensOutput: 50, workflowRuns: 0 },
+        });
+      }
+      return jsonResponse({});
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/billing']}>
+        <App apiBaseUrl="http://localhost:4000" />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: 'Usage & Subscription Dashboard' }),
+      ).toBeInTheDocument();
+    });
+
+    // Simulate signing out from another browser tab
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: 'orbitdesk_session_v1',
+        newValue: null,
+      }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Sign In to Workspace' })).toBeInTheDocument();
+    });
   });
 });

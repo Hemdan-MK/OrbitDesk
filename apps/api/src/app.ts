@@ -211,6 +211,7 @@ export function createApp(options: CreateAppOptions): Express {
         jiraOAuthClientSecret: options.config.JIRA_CLIENT_SECRET,
         jiraOAuthRedirectUri: options.config.JIRA_REDIRECT_URI,
         allowPrivateForTest: options.allowPrivateIntegrationUrlsForTest,
+        autoSyncIntervalMinutes: options.config.AUTO_SYNC_INTERVAL_MINUTES,
       }),
     );
     v1Router.use(
@@ -241,6 +242,8 @@ export function createApp(options: CreateAppOptions): Express {
       createBillingRouter({
         pool: options.pool,
         webhookSecret: paymentWebhookSecret,
+        paymentProvider: options.config.PAYMENT_PROVIDER,
+        nodeEnv: options.config.NODE_ENV,
       }),
     );
     v1Router.use(

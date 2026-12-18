@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Sparkles } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { IntegrationProvider } from '@orbitdesk/contracts';
 import { EvidenceReportCard } from '../components/EvidenceReportCard';
@@ -141,12 +142,13 @@ export function AssistantPage() {
                   {PROVIDERS.map((p) => (
                     <label
                       key={p.id}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700"
+                      className="orbit-subsurface inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium orbit-text-primary"
                     >
                       <input
                         type="checkbox"
                         checked={selectedProviders.includes(p.id)}
                         onChange={() => toggleProvider(p.id)}
+                        className="accent-cyan-400"
                       />
                       {p.label}
                     </label>
@@ -161,9 +163,10 @@ export function AssistantPage() {
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
                   placeholder="Find unresolved high-priority payment issues from Jira and check Slack/Drive context…"
-                  className="min-w-[260px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="min-w-[260px] flex-1 rounded-xl px-3.5 py-2.5 text-sm"
                 />
                 <Button type="submit" disabled={busy}>
+                  <Sparkles className="h-4 w-4" />
                   {busy ? 'Analyzing…' : 'Ask OrbitDesk'}
                 </Button>
               </div>
@@ -174,7 +177,7 @@ export function AssistantPage() {
                     key={sample}
                     type="button"
                     onClick={() => setQuestion(sample)}
-                    className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-100"
+                    className="orbit-subsurface rounded-full px-3 py-1 text-xs orbit-text-secondary transition hover:border-cyan-400/50 hover:text-[var(--text-primary)]"
                   >
                     {sample}
                   </button>
@@ -189,7 +192,7 @@ export function AssistantPage() {
             {currentReplies.map((r) => (
               <Card key={r.id} as="article" className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-slate-500">
+                  <span className="font-mono text-xs orbit-text-muted">
                     Model: {r.model} {r.latencyMs !== undefined ? `· ${r.latencyMs} ms` : ''}
                   </span>
                   {r.abstained && <Badge tone="warning">Abstained: insufficient evidence</Badge>}
@@ -212,7 +215,7 @@ export function AssistantPage() {
                 .map((m) => (
                   <Card key={m.id} as="article" className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-slate-500">
+                      <span className="font-mono text-xs orbit-text-muted">
                         Model: {m.model ?? 'orbitdesk'} · {m.createdAt}
                       </span>
                       {m.abstained && (

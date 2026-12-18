@@ -75,10 +75,11 @@ export function TeamPage() {
           {(membersQuery.data?.members ?? []).map((m) => (
             <li
               key={m.userId}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
+              className="orbit-subsurface flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-2.5"
             >
               <div className="flex items-center gap-2">
-                <strong>{m.displayName}</strong> ({m.email})
+                <strong className="orbit-text-primary">{m.displayName}</strong>{' '}
+                <span className="font-mono text-xs orbit-text-secondary">({m.email})</span>
                 <Badge tone={statusToBadgeTone(m.status)}>{m.status}</Badge>
               </div>
               <div className="flex items-center gap-2">
@@ -98,7 +99,7 @@ export function TeamPage() {
                         setError(err instanceof Error ? err.message : 'Role update failed'),
                       )
                   }
-                  className="rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+                  className="rounded-lg px-2 py-1 text-xs"
                 >
                   <option value="owner">owner</option>
                   <option value="admin">admin</option>
@@ -127,22 +128,22 @@ export function TeamPage() {
       <Card as="section" className="space-y-4">
         <CardTitle>Invite Team Member</CardTitle>
         <form onSubmit={(e) => void handleInvite(e)} className="flex flex-wrap items-end gap-3">
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+          <label className="flex flex-col gap-1.5 text-sm font-medium orbit-label">
             Email
             <input
               type="email"
               required
               value={inviteEmail}
               onChange={(e) => setInviteEmail(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="rounded-xl px-3 py-2 text-sm"
             />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+          <label className="flex flex-col gap-1.5 text-sm font-medium orbit-label">
             Role
             <select
               value={inviteRole}
               onChange={(e) => setInviteRole(e.target.value as 'admin' | 'manager' | 'member')}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="rounded-xl px-3 py-2 text-sm"
             >
               <option value="member">member</option>
               <option value="manager">manager</option>
@@ -153,7 +154,7 @@ export function TeamPage() {
         </form>
 
         {lastToken && (
-          <p className="rounded-lg bg-slate-50 p-2 font-mono text-xs text-slate-700">
+          <p className="orbit-subsurface rounded-xl p-3 font-mono text-xs text-cyan-400">
             Generated single-use token: {lastToken}
           </p>
         )}
@@ -164,10 +165,10 @@ export function TeamPage() {
             return (
               <li
                 key={inv.id}
-                className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
+                className="orbit-subsurface flex items-center justify-between rounded-xl px-3.5 py-2.5"
               >
                 <div className="flex items-center gap-2">
-                  <span>
+                  <span className="orbit-text-primary">
                     {inv.email} ({inv.role})
                   </span>
                   <Badge tone={statusToBadgeTone(state)}>{state}</Badge>

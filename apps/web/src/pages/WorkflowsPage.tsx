@@ -85,14 +85,14 @@ export function WorkflowsPage() {
 
       <Card>
         <form onSubmit={(e) => void handleStart(e)} className="flex flex-wrap items-end gap-3">
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+          <label className="flex flex-col gap-1.5 text-sm font-medium orbit-label">
             Target Jira Project Key
             <input
               type="text"
               required
               value={projectKey}
               onChange={(e) => setProjectKey(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="rounded-xl px-3 py-2 text-sm"
             />
           </label>
           <Button type="submit" disabled={busy}>

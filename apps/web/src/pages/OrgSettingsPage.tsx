@@ -41,14 +41,14 @@ export function OrgSettingsPage() {
       {saved && <AlertBanner tone="success">{saved}</AlertBanner>}
       <Card className="max-w-md">
         <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
-          <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+          <label className="flex flex-col gap-1.5 text-sm font-medium orbit-label">
             Organization Name
             <input
               type="text"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="rounded-xl px-3 py-2 text-sm"
             />
           </label>
           <Button type="submit">Save Organization</Button>

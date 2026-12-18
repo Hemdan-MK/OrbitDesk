@@ -26,9 +26,11 @@ import {
   normalizeGitHubRepository,
   normalizeSlackChannel,
   retrieveAuthorizedContext,
+  syncIntegrationConnection,
   type EmbeddingProvider,
   type NormalizedExternalItem,
   type ObjectStorageClient,
+  type StoredIntegrationConnection,
 } from '@orbitdesk/integrations';
 import { AppError } from '../errors.js';
 import { createAuthMiddleware, requirePermission } from '../middleware/auth.js';
@@ -57,6 +59,7 @@ export interface IntegrationsRouterDeps {
   jiraOAuthClientSecret?: string;
   jiraOAuthRedirectUri?: string;
   allowPrivateForTest?: boolean;
+  autoSyncIntervalMinutes?: number;
 }
 
 export function createIntegrationsRouter(deps: IntegrationsRouterDeps): Router {
@@ -535,7 +538,7 @@ export function createIntegrationsRouter(deps: IntegrationsRouterDeps): Router {
           resourceType: 'integration_connection',
           resourceId: connection.id,
           requestId: req.requestId,
-          metadata: stats,
+          metadata: { ...stats },
         });
 
         res
@@ -1027,12 +1030,100 @@ export function createIntegrationsRouter(deps: IntegrationsRouterDeps): Router {
           resourceType: 'integration_connection',
           resourceId: connection.id,
           requestId: req.requestId,
-          metadata: stats,
+          metadata: { ...stats },
         });
 
         res
           .status(200)
           .json(buildSuccessResponse({ connectionId: connection.id, ...stats }, req.requestId));
+      })().catch(next);
+    },
+  );
+
+  router.post(
+    '/integrations/sync-all',
+    requireAuth,
+    requirePermission('integration:read'),
+    (req, res, next) => {
+      void (async () => {
+        const connections = await deps.pool.query<StoredIntegrationConnection>(
+          `
+          SELECT id, organization_id, provider, external_account_id, display_name, base_url, status, encrypted_credentials, last_synced_at
+          FROM integration_connections
+          WHERE organization_id = $1 AND status = 'active'
+          ORDER BY created_at DESC
+          `,
+          [req.auth!.organizationId],
+        );
+
+        const results: Array<{
+          connectionId: string;
+          provider: string;
+          syncedCount: number;
+          chunkCount: number;
+        }> = [];
+        const errors: Array<{ connectionId: string; provider: string; message: string }> = [];
+
+        for (const conn of connections.rows) {
+          try {
+            const synced = await syncIntegrationConnection(deps.pool, {
+              connection: conn,
+              decryptCredentials: (encrypted) =>
+                JSON.parse(decryptSecret(encrypted, deps.encryptionMasterKey)) as Record<
+                  string,
+                  string
+                >,
+              embeddingProvider: deps.embeddingProvider,
+              objectStorage: deps.objectStorage,
+              allowPrivateForTest: deps.allowPrivateForTest,
+            });
+            results.push({
+              connectionId: synced.connectionId,
+              provider: synced.provider,
+              syncedCount: synced.syncedCount,
+              chunkCount: synced.chunkCount,
+            });
+          } catch (error) {
+            errors.push({
+              connectionId: conn.id,
+              provider: conn.provider,
+              message: error instanceof Error ? error.message : 'Sync failed',
+            });
+          }
+        }
+
+        const syncedCount = results.reduce((sum, r) => sum + r.syncedCount, 0);
+        const chunkCount = results.reduce((sum, r) => sum + r.chunkCount, 0);
+
+        await recordAuditEvent(deps.pool, {
+          organizationId: req.auth!.organizationId,
+          actorUserId: req.auth!.userId,
+          action: 'integration.sync_all',
+          resourceType: 'integration_connection',
+          requestId: req.requestId,
+          metadata: {
+            attempted: connections.rows.length,
+            succeeded: results.length,
+            failed: errors.length,
+            syncedCount,
+            chunkCount,
+          },
+        });
+
+        res.status(200).json(
+          buildSuccessResponse(
+            {
+              attempted: connections.rows.length,
+              succeeded: results.length,
+              failed: errors.length,
+              syncedCount,
+              chunkCount,
+              results,
+              errors,
+            },
+            req.requestId,
+          ),
+        );
       })().catch(next);
     },
   );
@@ -1043,6 +1134,7 @@ export function createIntegrationsRouter(deps: IntegrationsRouterDeps): Router {
     requirePermission('integration:read'),
     (req, res, next) => {
       void (async () => {
+        const autoSyncIntervalMinutes = deps.autoSyncIntervalMinutes ?? 15;
         const [itemCounts, chunkCounts, connections] = await Promise.all([
           deps.pool.query<{ provider: string; count: string }>(
             `SELECT provider, COUNT(*)::text AS count FROM external_items WHERE organization_id = $1 GROUP BY provider`,
@@ -1067,6 +1159,7 @@ export function createIntegrationsRouter(deps: IntegrationsRouterDeps): Router {
         res.status(200).json(
           buildSuccessResponse(
             {
+              autoSyncIntervalMinutes,
               itemsByProvider: Object.fromEntries(
                 itemCounts.rows.map((r) => [r.provider, Number(r.count)]),
               ),
@@ -1079,6 +1172,12 @@ export function createIntegrationsRouter(deps: IntegrationsRouterDeps): Router {
                 displayName: c.display_name,
                 status: c.status,
                 lastSyncedAt: c.last_synced_at ? c.last_synced_at.toISOString() : null,
+                nextSyncDueAt:
+                  c.last_synced_at && autoSyncIntervalMinutes > 0
+                    ? new Date(
+                        c.last_synced_at.getTime() + autoSyncIntervalMinutes * 60_000,
+                      ).toISOString()
+                    : null,
               })),
             },
             req.requestId,

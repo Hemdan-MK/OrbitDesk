@@ -62,7 +62,7 @@ export function OnboardingPage() {
         <Card>
           <form onSubmit={(e) => void handleCreateOrg(e)} className="space-y-3">
             <CardTitle>Create New Organization</CardTitle>
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            <label className="flex flex-col gap-1.5 text-sm font-medium orbit-label">
               Organization Name
               <input
                 type="text"
@@ -70,7 +70,7 @@ export function OnboardingPage() {
                 value={orgName}
                 onChange={(e) => setOrgName(e.target.value)}
                 placeholder="Northstar Engineering"
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="rounded-xl px-3 py-2 text-sm"
               />
             </label>
             <Button type="submit">Create Organization</Button>
@@ -80,7 +80,7 @@ export function OnboardingPage() {
         <Card>
           <form onSubmit={(e) => void handleAcceptInvite(e)} className="space-y-3">
             <CardTitle>Accept Organization Invitation</CardTitle>
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            <label className="flex flex-col gap-1.5 text-sm font-medium orbit-label">
               Invitation Token
               <input
                 type="text"
@@ -88,7 +88,7 @@ export function OnboardingPage() {
                 value={inviteToken}
                 onChange={(e) => setInviteToken(e.target.value)}
                 placeholder="Paste single-use invitation token"
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="rounded-xl px-3 py-2 text-sm"
               />
             </label>
             <Button variant="secondary" type="submit">

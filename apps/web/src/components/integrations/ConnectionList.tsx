@@ -17,7 +17,7 @@ export function ConnectionList({
     <Card as="section">
       <CardTitle className="mb-3">Active Connections ({connections.length})</CardTitle>
       {connections.length === 0 ? (
-        <p className="text-sm text-slate-500">
+        <p className="text-sm orbit-text-muted">
           No integrations connected yet. Connect Jira, Slack, Google Drive, or GitHub above.
         </p>
       ) : (
@@ -25,11 +25,14 @@ export function ConnectionList({
           {connections.map((c) => (
             <li
               key={c.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
+              className="orbit-subsurface flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold uppercase text-indigo-700">{c.provider}</span>{' '}
-                <span>·</span> <span className="font-medium text-slate-900">{c.displayName}</span>{' '}
+                <span className="font-mono font-semibold uppercase text-cyan-400">
+                  {c.provider}
+                </span>{' '}
+                <span className="orbit-text-muted">·</span>{' '}
+                <span className="font-medium orbit-text-primary">{c.displayName}</span>{' '}
                 <Badge tone={c.lastSyncedAt ? 'success' : 'neutral'}>
                   {c.lastSyncedAt ? `Last synced: ${c.lastSyncedAt}` : 'Not yet synced'}
                 </Badge>

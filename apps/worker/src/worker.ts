@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { Worker, type ConnectionOptions } from 'bullmq';
+import { Queue, Worker, type ConnectionOptions } from 'bullmq';
 import type { Pool } from 'pg';
 import {
   DeterministicLocalLlmProvider,
@@ -11,6 +11,7 @@ import {
   type JiraTriageJobPayload,
   type LlmProvider,
 } from '@orbitdesk/ai';
+import { decryptSecret } from '@orbitdesk/auth';
 import type { WorkerConfig } from '@orbitdesk/config';
 import {
   buildErrorResponse,
@@ -21,9 +22,17 @@ import {
 } from '@orbitdesk/contracts';
 import {
   DeterministicLocalEmbeddingProvider,
+  syncDueConnections,
   type EmbeddingProvider,
 } from '@orbitdesk/integrations';
 import type { AppLogger } from '@orbitdesk/observability';
+
+export const INTEGRATION_SYNC_QUEUE_NAME = 'orbitdesk.integration_sync';
+
+export interface IntegrationSyncJobPayload {
+  maxAgeMinutes: number;
+  batchLimit: number;
+}
 
 export type WorkerReadinessChecks = Record<string, () => Promise<DependencyStatus>>;
 
@@ -34,6 +43,7 @@ export interface WorkerQueueConfig {
   embeddingProvider?: EmbeddingProvider;
   llmProvider?: LlmProvider;
   allowPrivateForTest?: boolean;
+  autoSyncIntervalMinutes?: number;
 }
 
 export interface WorkerRuntimeOptions {
@@ -63,6 +73,8 @@ export async function createWorkerRuntime(options: WorkerRuntimeOptions): Promis
   const version = options.version ?? '0.1.0';
   const registeredQueues: string[] = [];
   let bullWorker: Worker<JiraTriageJobPayload> | undefined;
+  let syncQueue: Queue<IntegrationSyncJobPayload> | undefined;
+  let syncWorker: Worker<IntegrationSyncJobPayload> | undefined;
 
   if (options.queueConfig) {
     const qc = options.queueConfig;
@@ -95,6 +107,82 @@ export async function createWorkerRuntime(options: WorkerRuntimeOptions): Promis
     });
 
     registeredQueues.push(WORKFLOW_QUEUE_NAME);
+
+    const autoSyncMinutes = qc.autoSyncIntervalMinutes ?? 0;
+    if (autoSyncMinutes > 0) {
+      syncQueue = new Queue<IntegrationSyncJobPayload>(INTEGRATION_SYNC_QUEUE_NAME, {
+        connection: qc.redisConnection,
+      });
+
+      syncWorker = new Worker<IntegrationSyncJobPayload>(
+        INTEGRATION_SYNC_QUEUE_NAME,
+        async (job) => {
+          const summary = await syncDueConnections(qc.pool, {
+            maxAgeMinutes: job.data.maxAgeMinutes ?? autoSyncMinutes,
+            batchLimit: job.data.batchLimit ?? 20,
+            decryptCredentials: (encrypted) =>
+              JSON.parse(decryptSecret(encrypted, qc.encryptionMasterKey)) as Record<
+                string,
+                string
+              >,
+            embeddingProvider,
+            allowPrivateForTest: qc.allowPrivateForTest,
+          });
+
+          for (const synced of summary.results) {
+            await qc.pool.query(
+              `
+              INSERT INTO audit_events (
+                organization_id, actor_type, action, resource_type, resource_id, metadata_json
+              )
+              VALUES ($1, 'system', $2, 'integration_connection', $3, $4::jsonb)
+              `,
+              [
+                synced.organizationId,
+                `integration.${synced.provider}.auto_sync`,
+                synced.connectionId,
+                JSON.stringify({
+                  syncedCount: synced.syncedCount,
+                  chunkCount: synced.chunkCount,
+                }),
+              ],
+            );
+          }
+
+          options.logger.info(
+            {
+              attempted: summary.attempted,
+              succeeded: summary.succeeded,
+              failed: summary.failed,
+            },
+            'Periodic integration sync sweep completed',
+          );
+          return summary;
+        },
+        {
+          connection: qc.redisConnection,
+          concurrency: 1,
+        },
+      );
+
+      syncWorker.on('failed', (job, err) => {
+        options.logger.error(
+          { jobId: job?.id, err: err.message },
+          'BullMQ periodic integration sync failed',
+        );
+      });
+
+      await syncQueue.upsertJobScheduler(
+        'periodic-integration-sync',
+        { every: autoSyncMinutes * 60_000 },
+        {
+          name: 'sync-due-connections',
+          data: { maxAgeMinutes: autoSyncMinutes, batchLimit: 20 },
+        },
+      );
+
+      registeredQueues.push(INTEGRATION_SYNC_QUEUE_NAME);
+    }
   }
 
   const handleRequest = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
@@ -193,6 +281,12 @@ export async function createWorkerRuntime(options: WorkerRuntimeOptions): Promis
     port,
     registeredQueues,
     stop: async () => {
+      if (syncWorker) {
+        await syncWorker.close();
+      }
+      if (syncQueue) {
+        await syncQueue.close();
+      }
       if (bullWorker) {
         await bullWorker.close();
       }

@@ -15,7 +15,7 @@ export function WorkflowRunDetail({
   if (!detail) {
     return (
       <Card as="section" className="lg:col-span-2">
-        <p className="text-sm text-slate-500">
+        <p className="text-sm orbit-text-muted">
           Select or launch a workflow run to inspect details.
         </p>
       </Card>
@@ -26,11 +26,11 @@ export function WorkflowRunDetail({
     <Card as="section" className="space-y-4 lg:col-span-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-semibold text-slate-900">
-            Run <code className="text-xs">{detail.workflowRun.id}</code>
+          <h2 className="text-base font-semibold orbit-text-primary">
+            Run <code className="font-mono text-xs text-cyan-400">{detail.workflowRun.id}</code>
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Status: <strong>{detail.workflowRun.status}</strong>
+          <p className="mt-0.5 text-xs orbit-text-secondary">
+            Status: <strong className="orbit-text-primary">{detail.workflowRun.status}</strong>
             {detail.workflowRun.latencyMs !== null ? ` · ${detail.workflowRun.latencyMs} ms` : ''}
           </p>
         </div>
@@ -38,7 +38,7 @@ export function WorkflowRunDetail({
           {detail.workflowRun.status === 'awaiting_approval' && (
             <Link
               to="/approvals"
-              className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+              className="rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-500"
             >
               Review in Approval Center
             </Link>
@@ -66,21 +66,22 @@ export function WorkflowRunDetail({
       )}
 
       <div>
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider orbit-text-muted">
           Checkpointed Steps
         </h3>
         <ul className="space-y-1.5 text-sm">
           {detail.steps.map((s) => (
             <li
               key={s.stepName}
-              className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
+              className="orbit-subsurface flex items-center justify-between rounded-xl px-3.5 py-2"
             >
-              <span>
-                {s.stepOrder}. <strong>{s.stepName}</strong>
+              <span className="orbit-text-primary">
+                <span className="font-mono text-xs text-cyan-400">{s.stepOrder}.</span>{' '}
+                <strong>{s.stepName}</strong>
               </span>
               <div className="flex items-center gap-2">
                 <Badge tone={statusToBadgeTone(s.status)}>{s.status}</Badge>
-                <span className="text-xs text-slate-500">attempts: {s.attempts}</span>
+                <span className="font-mono text-xs orbit-text-muted">attempts: {s.attempts}</span>
               </div>
             </li>
           ))}
@@ -88,7 +89,7 @@ export function WorkflowRunDetail({
       </div>
 
       {detail.workflowRun.summary && (
-        <div className="border-t border-slate-200 pt-4">
+        <div className="border-t border-[var(--border-subtle)] pt-4">
           <EvidenceReportCard
             answer={detail.workflowRun.summary.answer}
             verifiedFacts={detail.workflowRun.summary.verifiedFacts}

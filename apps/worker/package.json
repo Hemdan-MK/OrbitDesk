@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@orbitdesk/ai": "*",
+    "@orbitdesk/auth": "*",
     "@orbitdesk/config": "*",
     "@orbitdesk/contracts": "*",
     "@orbitdesk/database": "*",

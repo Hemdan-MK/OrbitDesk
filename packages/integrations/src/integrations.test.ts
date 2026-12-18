@@ -11,6 +11,8 @@ import {
   normalizeGitHubRepository,
   normalizeJiraIssue,
   resolveEmbeddingProvider,
+  syncDueConnections,
+  type StoredIntegrationConnection,
 } from './index.js';
 
 describe('@orbitdesk/integrations', () => {
@@ -221,5 +223,61 @@ describe('@orbitdesk/integrations Gemini RAG embeddings', () => {
     expect(vectors).toHaveLength(1);
     expect(vectors[0]).toHaveLength(EMBEDDING_DIMENSIONS);
     expect(vectors[0]?.[0]).toBeCloseTo(1, 5);
+  });
+
+  it('isolates per-connection failures inside syncDueConnections', async () => {
+    const fakeConnections: StoredIntegrationConnection[] = [
+      {
+        id: 'conn-1',
+        organization_id: 'org-1',
+        provider: 'jira',
+        external_account_id: 'acc-1',
+        display_name: 'Jira',
+        base_url: 'https://example.atlassian.net',
+        status: 'active',
+        encrypted_credentials: 'enc-1',
+        last_synced_at: null,
+      },
+      {
+        id: 'conn-2',
+        organization_id: 'org-1',
+        provider: 'slack',
+        external_account_id: 'team-1',
+        display_name: 'Slack',
+        base_url: 'https://slack.com',
+        status: 'active',
+        encrypted_credentials: 'enc-2',
+        last_synced_at: null,
+      },
+    ];
+
+    const fakePool = {
+      query: async () => ({ rows: fakeConnections }),
+    } as unknown as Parameters<typeof syncDueConnections>[0];
+
+    const summary = await syncDueConnections(fakePool, {
+      maxAgeMinutes: 15,
+      decryptCredentials: () => ({}),
+      embeddingProvider: resolveEmbeddingProvider({}),
+      syncConnectionFn: async (_pool, opts) => {
+        if (opts.connection.id === 'conn-1') {
+          throw new Error('Expired Jira token');
+        }
+        return {
+          connectionId: opts.connection.id,
+          organizationId: opts.connection.organization_id,
+          provider: opts.connection.provider,
+          syncedCount: 4,
+          chunkCount: 6,
+          storageKeys: [],
+        };
+      },
+    });
+
+    expect(summary.attempted).toBe(2);
+    expect(summary.succeeded).toBe(1);
+    expect(summary.failed).toBe(1);
+    expect(summary.results[0]?.connectionId).toBe('conn-2');
+    expect(summary.errors[0]?.connectionId).toBe('conn-1');
   });
 });

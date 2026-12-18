@@ -12,9 +12,9 @@ export function WorkflowRunList({
 }) {
   return (
     <Card as="section" className="p-4">
-      <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Runs</h2>
+      <h2 className="mb-3 text-[11px] font-bold uppercase tracking-wider orbit-text-muted">Runs</h2>
       {workflows.length === 0 ? (
-        <p className="text-xs text-slate-500">No runs recorded yet.</p>
+        <p className="text-xs orbit-text-muted">No runs recorded yet.</p>
       ) : (
         <ul className="space-y-2">
           {workflows.map((w) => (
@@ -22,14 +22,14 @@ export function WorkflowRunList({
               <button
                 type="button"
                 onClick={() => onSelectRun(w.id)}
-                className={`w-full rounded-lg border p-2.5 text-left text-sm transition ${
+                className={`w-full rounded-xl border p-3 text-left text-sm transition ${
                   activeRunId === w.id
-                    ? 'border-indigo-500 bg-indigo-50'
-                    : 'border-slate-200 bg-slate-50 hover:bg-slate-100'
+                    ? 'border-cyan-400/55 bg-indigo-500/15'
+                    : 'orbit-subsurface hover:border-indigo-400/40'
                 }`}
               >
-                <div className="font-semibold text-slate-900">{w.workflowType}</div>
-                <div className="mt-1 flex items-center justify-between text-xs text-slate-600">
+                <div className="font-semibold orbit-text-primary">{w.workflowType}</div>
+                <div className="mt-1.5 flex items-center justify-between text-xs orbit-text-secondary">
                   <Badge tone={statusToBadgeTone(w.status)}>{w.status}</Badge>
                   <span className="font-mono">{w.id.slice(0, 8)}</span>
                 </div>
