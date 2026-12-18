@@ -636,9 +636,71 @@ export function fetchBillingSnapshot(baseUrl: string, token: string) {
   return apiRequest<BillingSnapshot>(baseUrl, '/api/v1/billing/usage', { token });
 }
 
+export interface UnifiedReportItem {
+  id: string;
+  sourceType: 'assistant' | 'workflow';
+  sourceId: string | null;
+  title: string;
+  status: string;
+  model: string | null;
+  latencyMs: number | null;
+  summary: WorkflowReportSummary | null;
+  deletable?: boolean;
+  createdAt: string;
+}
+
+export function fetchReports(baseUrl: string, token: string) {
+  return apiRequest<{ reports: UnifiedReportItem[] }>(baseUrl, '/api/v1/reports', { token });
+}
+
+export function saveEvidenceReport(
+  baseUrl: string,
+  token: string,
+  payload: {
+    title: string;
+    sourceType?: 'assistant' | 'workflow';
+    sourceId?: string;
+    model?: string;
+    summary: WorkflowReportSummary;
+  },
+) {
+  return apiRequest<{ report: UnifiedReportItem }>(baseUrl, '/api/v1/reports', {
+    method: 'POST',
+    token,
+    body: payload,
+  });
+}
+
+export function deleteSavedReport(baseUrl: string, token: string, reportId: string) {
+  return apiRequest<{ deleted: boolean; id: string }>(baseUrl, `/api/v1/reports/${reportId}`, {
+    method: 'DELETE',
+    token,
+  });
+}
+
+export function executeGraphqlQuery(
+  baseUrl: string,
+  token: string,
+  query: string,
+  variables?: Record<string, unknown>,
+) {
+  return apiRequest<{ data?: unknown; errors?: Array<{ message: string }> }>(
+    baseUrl,
+    '/api/v1/graphql',
+    {
+      method: 'POST',
+      token,
+      body: { query, ...(variables ? { variables } : {}) },
+    },
+  );
+}
+
 export function initiateCheckout(baseUrl: string, token: string, planCode: 'free' | 'pro') {
   return apiRequest<{
     checkoutSessionId: string;
+    clientSecret?: string | null;
+    publishableKey?: string | null;
+    mode?: 'stripe_embedded' | 'stripe_test_embedded';
     targetPlanCode: string;
     status: string;
     paymentProvider?: string;
@@ -665,6 +727,8 @@ export function cancelSubscription(baseUrl: string, token: string) {
   return apiRequest(baseUrl, '/api/v1/billing/cancel', { method: 'POST', token });
 }
 
-export function fetchAuditEvents(baseUrl: string, token: string) {
-  return apiRequest<{ events: AuditEvent[] }>(baseUrl, '/api/v1/audit-events', { token });
+export function fetchAuditEvents(baseUrl: string, token: string, limit = 50) {
+  return apiRequest<{ events: AuditEvent[] }>(baseUrl, `/api/v1/audit-events?limit=${limit}`, {
+    token,
+  });
 }

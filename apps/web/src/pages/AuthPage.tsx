@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Moon, Sparkles, Sun } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -7,7 +6,7 @@ import { z } from 'zod';
 import { SystemHealthCard } from '../components/SystemHealthCard';
 import { AlertBanner, Button, Card } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
+import { THEME_OPTIONS, useTheme } from '../context/ThemeContext';
 import { loginUser, registerUser } from '../lib/api';
 
 const LoginFormSchema = z.object({
@@ -41,7 +40,7 @@ function resolveSafeRedirectTarget(state: unknown): string {
 
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const { apiBaseUrl, setSession } = useAuth();
-  const { theme, toggleTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -84,22 +83,27 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
       <div className="mx-auto max-w-4xl space-y-6">
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 rounded-full border border-indigo-400/35 bg-indigo-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-cyan-400">
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>OrbitDesk · AI Business Workflow Intelligence Platform</span>
-            </div>
+            <p className="orbit-accent text-xs font-semibold uppercase tracking-wider">
+              OrbitDesk · Cross-Platform Workflow Intelligence
+            </p>
             <h1 className="text-2xl font-bold tracking-tight orbit-text-primary sm:text-3xl">
               Ask once. Understand everything. Execute approved actions across your business tools.
             </h1>
           </div>
-          <Button variant="secondary" size="sm" onClick={toggleTheme}>
-            {theme === 'dark' ? (
-              <Sun className="h-3.5 w-3.5 text-amber-400" />
-            ) : (
-              <Moon className="h-3.5 w-3.5 text-indigo-500" />
-            )}
-            <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
-          </Button>
+          <div className="orbit-subsurface inline-flex rounded-xl p-0.5">
+            {THEME_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setTheme(opt.id)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                  theme === opt.id ? 'orbit-accent-bg shadow-xs' : 'orbit-text-secondary'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </header>
 
         <SystemHealthCard apiBaseUrl={apiBaseUrl} />

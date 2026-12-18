@@ -1,7 +1,5 @@
 import {
-  Activity,
   Bot,
-  Building2,
   CheckCircle2,
   Command,
   CreditCard,
@@ -9,16 +7,15 @@ import {
   FileText,
   GitBranch,
   LayoutDashboard,
-  Moon,
+  Palette,
   Plug,
   ScrollText,
-  Sun,
-  User,
+  Settings,
   Users,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useTheme } from '../context/ThemeContext';
+import { THEME_OPTIONS, useTheme } from '../context/ThemeContext';
 
 interface CommandItem {
   id: string;
@@ -31,7 +28,7 @@ interface CommandItem {
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
-  const { theme, toggleTheme } = useTheme();
+  const { setTheme } = useTheme();
   const [query, setQuery] = useState('');
 
   useEffect(() => {
@@ -46,7 +43,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         id: 'nav-dashboard',
         label: 'Operations Dashboard',
         hint: '/',
-        group: 'Navigation',
+        group: 'Workspace',
         icon: LayoutDashboard,
         run: () => navigate('/'),
       },
@@ -54,47 +51,47 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         id: 'nav-assistant',
         label: 'AI Workflow Assistant',
         hint: '/assistant',
-        group: 'Navigation',
+        group: 'Workspace',
         icon: Bot,
         run: () => navigate('/assistant'),
       },
       {
         id: 'nav-workflows',
-        label: 'Workflow Execution History',
+        label: 'Workflows & Runs',
         hint: '/workflows',
-        group: 'Navigation',
+        group: 'Workspace',
         icon: GitBranch,
         run: () => navigate('/workflows'),
-      },
-      {
-        id: 'nav-approvals',
-        label: 'Approval Center',
-        hint: '/approvals',
-        group: 'Navigation',
-        icon: CheckCircle2,
-        run: () => navigate('/approvals'),
       },
       {
         id: 'nav-reports',
         label: 'Evidence-Backed Reports',
         hint: '/reports',
-        group: 'Navigation',
+        group: 'Workspace',
         icon: FileText,
         run: () => navigate('/reports'),
+      },
+      {
+        id: 'nav-approvals',
+        label: 'Approval Center',
+        hint: '/approvals',
+        group: 'Workspace',
+        icon: CheckCircle2,
+        run: () => navigate('/approvals'),
       },
       {
         id: 'nav-integrations',
         label: 'Connected Applications',
         hint: '/integrations',
-        group: 'Knowledge & Tools',
+        group: 'Data & API',
         icon: Plug,
         run: () => navigate('/integrations'),
       },
       {
         id: 'nav-knowledge',
-        label: 'Knowledge & Synchronization Status',
+        label: 'Knowledge, Vector Search & GraphQL Explorer',
         hint: '/knowledge',
-        group: 'Knowledge & Tools',
+        group: 'Data & API',
         icon: Database,
         run: () => navigate('/knowledge'),
       },
@@ -102,31 +99,15 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         id: 'nav-team',
         label: 'Team & Permissions Management',
         hint: '/settings/team',
-        group: 'Governance',
+        group: 'Organization',
         icon: Users,
         run: () => navigate('/settings/team'),
-      },
-      {
-        id: 'nav-org',
-        label: 'Organization Settings',
-        hint: '/settings/organization',
-        group: 'Governance',
-        icon: Building2,
-        run: () => navigate('/settings/organization'),
-      },
-      {
-        id: 'nav-profile',
-        label: 'User Profile Settings',
-        hint: '/settings/profile',
-        group: 'Governance',
-        icon: User,
-        run: () => navigate('/settings/profile'),
       },
       {
         id: 'nav-billing',
         label: 'Usage & Subscription Dashboard',
         hint: '/billing',
-        group: 'Governance',
+        group: 'Organization',
         icon: CreditCard,
         run: () => navigate('/billing'),
       },
@@ -134,28 +115,28 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         id: 'nav-audit',
         label: 'Audit Logs',
         hint: '/audit',
-        group: 'Governance',
+        group: 'Organization',
         icon: ScrollText,
         run: () => navigate('/audit'),
       },
       {
-        id: 'nav-onboarding',
-        label: 'Organization Onboarding',
-        hint: '/onboarding',
-        group: 'Governance',
-        icon: Activity,
-        run: () => navigate('/onboarding'),
+        id: 'nav-settings',
+        label: 'Workspace Settings (Organization, Profile, Onboarding)',
+        hint: '/settings',
+        group: 'Organization',
+        icon: Settings,
+        run: () => navigate('/settings'),
       },
-      {
-        id: 'action-theme',
-        label: `Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`,
+      ...THEME_OPTIONS.map((t) => ({
+        id: `theme-${t.id}`,
+        label: `Switch Theme: ${t.label}`,
         hint: 'Appearance',
-        group: 'Quick Actions',
-        icon: theme === 'dark' ? Sun : Moon,
-        run: () => toggleTheme(),
-      },
+        group: 'Appearance',
+        icon: Palette,
+        run: () => setTheme(t.id),
+      })),
     ],
-    [navigate, theme, toggleTheme],
+    [navigate, setTheme],
   );
 
   const filtered = useMemo(() => {
@@ -173,7 +154,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/70 px-4 pt-20 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/55 px-4 pt-20 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-label="Command Palette"
@@ -184,7 +165,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2.5 border-b border-[var(--border-subtle)] px-4 py-3">
-          <Command className="h-4 w-4 text-cyan-400" />
+          <Command className="orbit-accent h-4 w-4" />
           <input
             type="text"
             autoFocus
@@ -198,7 +179,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                 onClose();
               }
             }}
-            placeholder="Jump to a screen or action…"
+            placeholder="Jump to a screen, GraphQL Explorer, or theme…"
             className="w-full !border-0 !bg-transparent text-sm !shadow-none focus:!outline-none"
           />
           <kbd className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono text-[10px] orbit-text-muted">
@@ -222,10 +203,10 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                       item.run();
                       onClose();
                     }}
-                    className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition hover:bg-indigo-500/15"
+                    className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition hover:bg-[var(--accent-soft)]"
                   >
                     <span className="flex items-center gap-2.5">
-                      <Icon className="h-4 w-4 text-indigo-400" />
+                      <Icon className="orbit-accent h-4 w-4" />
                       <span className="font-medium orbit-text-primary">{item.label}</span>
                     </span>
                     <span className="font-mono text-[11px] orbit-text-muted">{item.hint}</span>

@@ -3,13 +3,12 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary:
-    'bg-gradient-to-r from-indigo-600 to-indigo-500 text-white hover:from-indigo-500 hover:to-cyan-500 border-indigo-400/30 shadow-sm shadow-indigo-950/30',
+  primary: 'orbit-accent-bg border-transparent shadow-xs',
   secondary:
-    'orbit-subsurface orbit-text-primary hover:border-indigo-400/50 hover:bg-indigo-500/10',
-  danger: 'border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20',
+    'orbit-subsurface orbit-text-primary hover:border-[var(--accent-primary)] hover:bg-[var(--accent-soft)]',
+  danger: 'border-red-500/35 bg-red-500/10 text-red-600 hover:bg-red-500/20',
   ghost:
-    'bg-transparent orbit-text-secondary border-transparent hover:bg-indigo-500/10 hover:text-[var(--text-primary)]',
+    'bg-transparent orbit-text-secondary border-transparent hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]',
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -30,7 +29,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400 disabled:cursor-not-allowed disabled:opacity-50 ${sizeClass} ${VARIANT_CLASSES[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-50 ${sizeClass} ${VARIANT_CLASSES[variant]} ${className}`}
       {...rest}
     >
       {children}

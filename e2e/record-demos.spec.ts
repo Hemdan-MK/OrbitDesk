@@ -73,7 +73,7 @@ async function recordModuleVideo(
 
   if (sessionJson) {
     await context.addInitScript((serialized) => {
-      window.sessionStorage.setItem('orbitdesk_session_v1', serialized);
+      window.localStorage.setItem('orbitdesk_session_v1', serialized);
     }, sessionJson);
   }
 
@@ -169,7 +169,8 @@ test.describe.serial('OrbitDesk Module Walkthrough Video Recorder', () => {
         await pause(page, 1600);
 
         const nav = page.getByRole('navigation', { name: 'Main Navigation' });
-        await nav.getByRole('link', { name: 'Onboarding' }).click();
+        await nav.getByRole('link', { name: 'Settings' }).click();
+        await page.getByRole('tab', { name: 'Onboarding' }).click();
         await showCaption(
           page,
           'Module A · Organization Onboarding',
@@ -184,7 +185,7 @@ test.describe.serial('OrbitDesk Module Walkthrough Video Recorder', () => {
         await expect(page.locator('#org-switcher')).toHaveValue(orgAId);
         await pause(page, 1000);
 
-        await nav.getByRole('link', { name: 'Org Settings' }).click();
+        await page.getByRole('tab', { name: 'Organization' }).click();
         await page.getByLabel('Organization Name').fill('OrbitDesk Enterprise');
         await page.getByRole('button', { name: 'Save Organization' }).click();
         await expect(page.getByText('Organization settings updated.')).toBeVisible();
@@ -195,13 +196,13 @@ test.describe.serial('OrbitDesk Module Walkthrough Video Recorder', () => {
         );
         await pause(page, 1000);
 
-        await nav.getByRole('link', { name: 'Profile' }).click();
+        await page.getByRole('tab', { name: 'Profile' }).click();
         await page.getByLabel('Display Name').fill('Hemdan Owner');
         await page.getByRole('button', { name: 'Save Profile' }).click();
         await expect(page.getByText('Profile updated.')).toBeVisible();
 
         ownerSessionJson =
-          (await page.evaluate(() => window.sessionStorage.getItem('orbitdesk_session_v1'))) ?? '';
+          (await page.evaluate(() => window.localStorage.getItem('orbitdesk_session_v1'))) ?? '';
         expect(ownerSessionJson).toBeTruthy();
       },
     );
@@ -411,7 +412,7 @@ test.describe.serial('OrbitDesk Module Walkthrough Video Recorder', () => {
         await pause(page, 1600);
 
         const nav = page.getByRole('navigation', { name: 'Main Navigation' });
-        await nav.getByRole('link', { name: 'Workflows' }).click();
+        await nav.getByRole('link', { name: 'Workflows & Reports' }).click();
         await page.getByLabel('Target Jira Project Key').fill('OPS');
         await page.getByRole('button', { name: 'Run Jira Triage Workflow' }).click();
         await expect(page.getByText('Status: awaiting_approval')).toBeVisible({ timeout: 25_000 });
@@ -426,7 +427,8 @@ test.describe.serial('OrbitDesk Module Walkthrough Video Recorder', () => {
         await expect(page.getByText('rejected').first()).toBeVisible();
         await pause(page, 1400);
 
-        await nav.getByRole('link', { name: 'Evidence Reports' }).click();
+        await nav.getByRole('link', { name: 'Workflows & Reports' }).click();
+        await page.getByRole('tab', { name: 'Evidence Reports' }).click();
         await expect(page.getByRole('heading', { name: 'Evidence-Backed Reports' })).toBeVisible();
         await expect(page.getByText('Verified Facts').first()).toBeVisible();
         await showCaption(
@@ -507,7 +509,8 @@ test.describe.serial('OrbitDesk Module Walkthrough Video Recorder', () => {
         await expect(page.getByRole('heading', { name: 'Operations Dashboard' })).toBeVisible();
 
         const mNav = page.getByRole('navigation', { name: 'Main Navigation' });
-        await mNav.getByRole('link', { name: 'Onboarding' }).click();
+        await mNav.getByRole('link', { name: 'Settings' }).click();
+        await page.getByRole('tab', { name: 'Onboarding' }).click();
         await page.getByLabel('Invitation Token').fill(capturedInviteToken);
         await page.getByRole('button', { name: 'Accept Invitation' }).click();
         await expect(page.getByText('Joined organization with role "member".')).toBeVisible();

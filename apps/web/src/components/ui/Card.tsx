@@ -43,15 +43,15 @@ export function StatCard({
   icon?: ReactNode;
 }) {
   return (
-    <div className="orbit-surface rounded-2xl p-4 transition hover:border-indigo-400/40">
+    <div className="orbit-surface rounded-2xl p-4 transition">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] font-semibold uppercase tracking-wider orbit-text-muted">
           {label}
         </p>
-        {icon && <span className="text-cyan-400">{icon}</span>}
+        {icon && <span className="orbit-accent">{icon}</span>}
       </div>
       <p className={`mt-2 text-2xl font-bold tracking-tight ${accentClass}`}>{value}</p>
-      {subtext && <p className="mt-1 text-xs orbit-text-secondary">{subtext}</p>}
+      {subtext && <div className="mt-1 text-xs orbit-text-secondary">{subtext}</div>}
     </div>
   );
 }
@@ -59,9 +59,9 @@ export function StatCard({
 export function ProgressBar({ value, max }: { value: number; max: number }) {
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-500/20">
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-400/20">
       <div
-        className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-cyan-400 transition-all duration-300"
+        className="orbit-accent-bg h-full rounded-full transition-all duration-300"
         style={{ width: `${pct}%` }}
       />
     </div>

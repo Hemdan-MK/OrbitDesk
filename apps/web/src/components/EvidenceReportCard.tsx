@@ -25,14 +25,14 @@ export function EvidenceReportCard({
 
       {verifiedFacts && verifiedFacts.length > 0 && (
         <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5">
-          <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-500">
             Verified Facts
           </h3>
           <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm orbit-text-primary">
             {verifiedFacts.map((fact, idx) => (
               <li key={idx}>
                 {fact.statement}{' '}
-                <span className="font-mono text-xs text-emerald-400">
+                <span className="font-mono text-xs text-emerald-500">
                   [{fact.sourceRefs.join(', ')}]
                 </span>
               </li>
@@ -55,8 +55,8 @@ export function EvidenceReportCard({
       )}
 
       {recommendations && recommendations.length > 0 && (
-        <div className="rounded-xl border border-cyan-500/35 bg-cyan-500/10 p-3.5">
-          <h3 className="text-[11px] font-bold uppercase tracking-wider text-cyan-400">
+        <div className="rounded-xl border border-sky-500/35 bg-[var(--accent-soft)] p-3.5">
+          <h3 className="orbit-accent text-[11px] font-bold uppercase tracking-wider">
             Recommendations
           </h3>
           <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm orbit-text-primary">
@@ -69,7 +69,7 @@ export function EvidenceReportCard({
 
       {unknowns && unknowns.length > 0 && (
         <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5">
-          <h3 className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-amber-500">
             Unknowns
           </h3>
           <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm orbit-text-secondary">
@@ -88,7 +88,7 @@ export function EvidenceReportCard({
           <ul className="mt-2 space-y-1.5 text-xs orbit-text-secondary">
             {citations.map((c, idx) => (
               <li key={`${c.sourceRef}-${idx}`} className="flex flex-wrap items-baseline gap-1.5">
-                <span className="rounded-md border border-indigo-400/30 bg-indigo-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-400">
+                <span className="orbit-accent-soft rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold">
                   [{c.sourceRef}]
                 </span>
                 <span className="font-medium orbit-text-primary">
@@ -100,7 +100,7 @@ export function EvidenceReportCard({
                     href={c.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-cyan-400 hover:underline"
+                    className="orbit-accent hover:underline"
                   >
                     source ↗
                   </a>

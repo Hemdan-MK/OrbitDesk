@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Activity, Bot, CheckCircle2, Plug } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { SystemHealthCard } from '../components/SystemHealthCard';
 import {
   AlertBanner,
@@ -26,6 +27,16 @@ export function DashboardPage() {
 
   const data = overviewQuery.data;
 
+  const telemetryData = data
+    ? [
+        { metric: 'Completed', count: data.workflows.completed },
+        { metric: 'Awaiting', count: data.workflows.awaitingApproval },
+        { metric: 'Failed', count: data.workflows.failed },
+        { metric: 'Cancelled', count: data.workflows.cancelled },
+        { metric: 'Apps', count: data.connections.reduce((s, c) => s + c.count, 0) },
+      ]
+    : [];
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -34,21 +45,20 @@ export function DashboardPage() {
           <>
             Organization:{' '}
             <strong className="orbit-text-primary">{session?.activeOrganization.name}</strong> ·
-            Role:{' '}
-            <span className="font-mono text-cyan-400">{session?.activeOrganization.role}</span>
+            Role: <span className="orbit-accent font-mono">{session?.activeOrganization.role}</span>
           </>
         }
         actions={
           <>
             <Link
               to="/workflows"
-              className="rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 px-3.5 py-2 text-sm font-semibold text-white transition hover:from-indigo-500 hover:to-cyan-500"
+              className="orbit-accent-bg rounded-xl px-3.5 py-2 text-sm font-semibold transition"
             >
               New Workflow
             </Link>
             <Link
               to="/approvals"
-              className="orbit-subsurface rounded-xl px-3.5 py-2 text-sm font-semibold orbit-text-primary transition hover:border-indigo-400/50"
+              className="orbit-subsurface rounded-xl px-3.5 py-2 text-sm font-semibold orbit-text-primary transition hover:border-[var(--accent-primary)]"
             >
               Approval Center
             </Link>
@@ -76,7 +86,7 @@ export function DashboardPage() {
             label="Pending Approvals"
             value={data.pendingApprovals}
             subtext="Awaiting human sign-off before external writes"
-            accentClass="text-amber-400"
+            accentClass="text-amber-500"
             icon={<CheckCircle2 className="h-4 w-4" />}
           />
 
@@ -109,34 +119,59 @@ export function DashboardPage() {
       )}
 
       {data && (
-        <Card as="section">
-          <CardTitle className="mb-3">Recent Workflows &amp; Reports</CardTitle>
-          {data.recentWorkflows.length === 0 ? (
-            <p className="text-sm orbit-text-muted">
-              No workflow runs yet. Connect Jira or launch a triage workflow to see reports here.
-            </p>
-          ) : (
-            <ul className="divide-y divide-[var(--border-subtle)]">
-              {data.recentWorkflows.map((wf) => (
-                <li
-                  key={wf.id}
-                  className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold orbit-text-primary">{wf.workflowType}</span>
-                    <Badge tone={statusToBadgeTone(wf.status)}>{wf.status}</Badge>
-                  </div>
-                  <div className="flex items-center gap-3 text-xs orbit-text-secondary">
-                    {wf.latencyMs !== null && <span className="font-mono">{wf.latencyMs} ms</span>}
-                    <Link to="/reports" className="font-medium text-cyan-400 hover:underline">
-                      View Report
-                    </Link>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+        <div className="grid gap-6 lg:grid-cols-5">
+          <Card as="section" className="lg:col-span-2">
+            <CardTitle className="mb-3">Operations Telemetry</CardTitle>
+            <div className="h-52 w-full min-w-[200px]">
+              <ResponsiveContainer width="100%" height={200}>
+                <BarChart data={telemetryData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
+                  <XAxis dataKey="metric" tick={{ fontSize: 11, fill: '#6e7381' }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#6e7381' }} />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: 12,
+                      border: '1px solid rgba(148,163,184,0.25)',
+                      fontSize: 12,
+                    }}
+                  />
+                  <Bar dataKey="count" fill="var(--accent-primary)" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
+
+          <Card as="section" className="lg:col-span-3">
+            <CardTitle className="mb-3">Recent Workflows &amp; Reports</CardTitle>
+            {data.recentWorkflows.length === 0 ? (
+              <p className="text-sm orbit-text-muted">
+                No workflow runs yet. Connect Jira or launch a triage workflow to see reports here.
+              </p>
+            ) : (
+              <ul className="divide-y divide-[var(--border-subtle)]">
+                {data.recentWorkflows.map((wf) => (
+                  <li
+                    key={wf.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold orbit-text-primary">{wf.workflowType}</span>
+                      <Badge tone={statusToBadgeTone(wf.status)}>{wf.status}</Badge>
+                    </div>
+                    <div className="flex items-center gap-3 text-xs orbit-text-secondary">
+                      {wf.latencyMs !== null && (
+                        <span className="font-mono">{wf.latencyMs} ms</span>
+                      )}
+                      <Link to="/reports" className="orbit-accent font-medium hover:underline">
+                        View Report
+                      </Link>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
       )}
 
       <SystemHealthCard apiBaseUrl={apiBaseUrl} />

@@ -318,5 +318,52 @@ describe('Sprint A Parity: GitHub, Dot-MCP, Evidence Reports, Approval Expiry, C
       .expect(200);
     expect(overview.body.data.workflows.cancelled).toBe(1);
     expect(overview.body.data.aiMetrics.monthlyAiRequests).toBeGreaterThanOrEqual(2);
+
+    // 10. Save assistant evidence report -> verify unified GET /reports -> delete
+    const saveReport = await request(app)
+      .post('/api/v1/reports')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        title: 'Checkout Timeout Triage Report',
+        sourceType: 'assistant',
+        model: msg.body.data.message.model,
+        summary: {
+          answer: msg.body.data.message.content,
+          verifiedFacts: msg.body.data.message.verifiedFacts,
+          inferences: msg.body.data.message.inferences,
+          recommendations: msg.body.data.message.recommendations,
+          unknowns: msg.body.data.message.unknowns,
+          citations: msg.body.data.message.citations,
+        },
+      })
+      .expect(201);
+    const savedId = saveReport.body.data.report.id as string;
+
+    const unifiedReports = await request(app)
+      .get('/api/v1/reports')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(
+      (unifiedReports.body.data.reports as Array<{ id: string }>).some((r) => r.id === savedId),
+    ).toBe(true);
+
+    // 11. Tenant-isolated GraphQL API query
+    const gqlRes = await request(app)
+      .post('/api/v1/graphql')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        query:
+          'query WorkspaceSnapshot { viewer { email role } overview { planCode activeConnections } knowledgeStatus { totalItems totalChunks } reports(limit: 5) { id title sourceType } }',
+      })
+      .expect(200);
+    expect(gqlRes.body.data.errors).toBeUndefined();
+    expect(gqlRes.body.data.data.viewer.role).toBe('owner');
+    expect(gqlRes.body.data.data.knowledgeStatus.totalItems).toBe(3);
+    expect(gqlRes.body.data.data.reports.length).toBeGreaterThanOrEqual(1);
+
+    await request(app)
+      .delete(`/api/v1/reports/${savedId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
   });
 });

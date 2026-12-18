@@ -1,13 +1,19 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
-export type OrbitTheme = 'dark' | 'light';
+export type OrbitTheme = 'liquid-glass' | 'graphite' | 'paper';
 
-const THEME_STORAGE_KEY = 'orbitdesk_theme_v1';
+const THEME_STORAGE_KEY = 'orbitdesk_theme_v2';
+
+export const THEME_OPTIONS: Array<{ id: OrbitTheme; label: string }> = [
+  { id: 'liquid-glass', label: 'Liquid Glass' },
+  { id: 'graphite', label: 'Graphite' },
+  { id: 'paper', label: 'Paper' },
+];
 
 interface ThemeContextValue {
   theme: OrbitTheme;
-  toggleTheme: () => void;
   setTheme: (next: OrbitTheme) => void;
+  cycleTheme: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -15,13 +21,13 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 function loadInitialTheme(): OrbitTheme {
   try {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (stored === 'light' || stored === 'dark') {
+    if (stored === 'liquid-glass' || stored === 'graphite' || stored === 'paper') {
       return stored;
     }
   } catch {
     // Ignore storage access errors in sandboxed/test contexts.
   }
-  return 'dark';
+  return 'liquid-glass';
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -37,10 +43,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [theme]);
 
   const setTheme = (next: OrbitTheme) => setThemeState(next);
-  const toggleTheme = () => setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  const cycleTheme = () =>
+    setThemeState((prev) =>
+      prev === 'liquid-glass' ? 'graphite' : prev === 'graphite' ? 'paper' : 'liquid-glass',
+    );
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
+    <ThemeContext.Provider value={{ theme, setTheme, cycleTheme }}>
       {children}
     </ThemeContext.Provider>
   );

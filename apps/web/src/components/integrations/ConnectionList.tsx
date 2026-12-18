@@ -28,9 +28,7 @@ export function ConnectionList({
               className="orbit-subsurface flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono font-semibold uppercase text-cyan-400">
-                  {c.provider}
-                </span>{' '}
+                <span className="orbit-accent font-mono font-semibold uppercase">{c.provider}</span>{' '}
                 <span className="orbit-text-muted">·</span>{' '}
                 <span className="font-medium orbit-text-primary">{c.displayName}</span>{' '}
                 <Badge tone={c.lastSyncedAt ? 'success' : 'neutral'}>

@@ -1,4 +1,5 @@
 import { Router, type Request } from 'express';
+import Stripe from 'stripe';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { buildSuccessResponse } from '@orbitdesk/contracts';
@@ -43,6 +44,10 @@ export interface BillingRouterDeps {
   webhookSecret: string;
   paymentProvider?: string;
   nodeEnv?: string;
+  paymentApiKey?: string;
+  stripePublishableKey?: string;
+  stripeProPriceId?: string;
+  webOrigin?: string;
 }
 
 export function createBillingRouter(deps: BillingRouterDeps): Router {
@@ -50,6 +55,11 @@ export function createBillingRouter(deps: BillingRouterDeps): Router {
   const requireAuth = createAuthMiddleware(deps.pool);
   const paymentProvider = deps.paymentProvider ?? 'stripe_test';
   const nodeEnv = deps.nodeEnv ?? 'development';
+  const hasRealStripeKey = Boolean(
+    deps.paymentApiKey &&
+    (deps.paymentApiKey.startsWith('sk_test_') || deps.paymentApiKey.startsWith('sk_live_')),
+  );
+  const stripeClient = hasRealStripeKey ? new Stripe(deps.paymentApiKey!) : null;
 
   router.get(
     '/billing/subscription',
@@ -112,14 +122,95 @@ export function createBillingRouter(deps: BillingRouterDeps): Router {
           metadata: { targetPlan: input.planCode },
         });
 
-        // Checkout URL only initiates payment; subscription upgrade awaits signed webhook confirmation.
+        // Checkout session only initiates payment; subscription upgrade awaits signed webhook confirmation.
+        if (stripeClient && input.planCode === 'pro') {
+          const lineItem: Stripe.Checkout.SessionCreateParams.LineItem = deps.stripeProPriceId
+            ? { price: deps.stripeProPriceId, quantity: 1 }
+            : {
+                price_data: {
+                  currency: 'usd',
+                  product_data: {
+                    name: 'OrbitDesk Pro',
+                    description: 'Enterprise Gemini RAG, workflows, and auto-sync quotas',
+                  },
+                  unit_amount: 4900,
+                  recurring: { interval: 'month' },
+                },
+                quantity: 1,
+              };
+
+          const returnOrigin = (deps.webOrigin ?? 'http://localhost:5173').replace(/\/+$/, '');
+          const session = await stripeClient.checkout.sessions.create({
+            ui_mode: 'embedded',
+            mode: 'subscription',
+            line_items: [lineItem],
+            return_url: `${returnOrigin}/billing?session_id={CHECKOUT_SESSION_ID}`,
+            metadata: {
+              organizationId: req.auth!.organizationId,
+              planCode: input.planCode,
+            },
+          });
+
+          res.status(200).json(
+            buildSuccessResponse(
+              {
+                checkoutSessionId: session.id,
+                clientSecret: session.client_secret,
+                publishableKey: deps.stripePublishableKey ?? '',
+                mode: 'stripe_embedded',
+                targetPlanCode: input.planCode,
+                status: 'awaiting_webhook_confirmation',
+                paymentProvider,
+              },
+              req.requestId,
+            ),
+          );
+          return;
+        }
+
         res.status(200).json(
           buildSuccessResponse(
             {
               checkoutSessionId: `cs_test_${req.requestId}`,
+              clientSecret: null,
+              publishableKey: null,
+              mode: 'stripe_test_embedded',
               targetPlanCode: input.planCode,
               status: 'awaiting_webhook_confirmation',
               paymentProvider,
+            },
+            req.requestId,
+          ),
+        );
+      })().catch(next);
+    },
+  );
+
+  router.get(
+    '/billing/checkout/session-status',
+    requireAuth,
+    requirePermission('billing:manage'),
+    (req, res, next) => {
+      void (async () => {
+        const sessionId = z.string().trim().min(1).parse(req.query.session_id);
+        if (!stripeClient) {
+          res
+            .status(200)
+            .json(
+              buildSuccessResponse(
+                { status: 'open', paymentStatus: 'unpaid', sessionId },
+                req.requestId,
+              ),
+            );
+          return;
+        }
+        const session = await stripeClient.checkout.sessions.retrieve(sessionId);
+        res.status(200).json(
+          buildSuccessResponse(
+            {
+              sessionId: session.id,
+              status: session.status,
+              paymentStatus: session.payment_status,
             },
             req.requestId,
           ),

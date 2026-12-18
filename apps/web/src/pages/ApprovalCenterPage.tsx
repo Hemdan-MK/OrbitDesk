@@ -73,7 +73,7 @@ export function ApprovalCenterPage() {
             <Card key={exec.id} as="article" className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-base font-semibold text-cyan-400">
+                  <span className="orbit-accent font-mono text-base font-semibold">
                     {exec.toolName}
                   </span>
                   <Badge tone={statusToBadgeTone(exec.status)}>{exec.status}</Badge>
@@ -88,7 +88,7 @@ export function ApprovalCenterPage() {
               </pre>
 
               {exec.output !== null && exec.output !== undefined && (
-                <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 font-mono text-xs text-emerald-400">
+                <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 font-mono text-xs text-emerald-500">
                   <strong>Execution Output:</strong> {JSON.stringify(exec.output)}
                 </div>
               )}

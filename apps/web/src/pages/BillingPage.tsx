@@ -1,6 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, CreditCard, ShieldCheck, Sparkles } from 'lucide-react';
-import { useState } from 'react';
+import { Check, CheckCircle2, CreditCard } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import {
+  EmbeddedCheckoutPanel,
+  type EmbeddedCheckoutSessionState,
+} from '../components/billing/EmbeddedCheckoutPanel';
 import {
   AlertBanner,
   Badge,
@@ -18,20 +23,14 @@ import {
   initiateCheckout,
 } from '../lib/api';
 
-interface PendingCheckoutState {
-  checkoutSessionId: string;
-  targetPlanCode: 'free' | 'pro';
-  status: string;
-  paymentProvider?: string;
-}
-
 export function BillingPage() {
   const { apiBaseUrl, session } = useAuth();
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
   const [notice, setNotice] = useState<{ tone: 'info' | 'success' | 'error'; text: string } | null>(
     null,
   );
-  const [pendingCheckout, setPendingCheckout] = useState<PendingCheckoutState | null>(null);
+  const [pendingCheckout, setPendingCheckout] = useState<EmbeddedCheckoutSessionState | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
   const billingQuery = useQuery({
@@ -39,6 +38,16 @@ export function BillingPage() {
     queryFn: () => fetchBillingSnapshot(apiBaseUrl, session!.token),
     enabled: Boolean(session),
   });
+
+  const returnSessionId = searchParams.get('session_id');
+  useEffect(() => {
+    if (returnSessionId) {
+      setNotice({
+        tone: 'success',
+        text: `Checkout returned for session ${returnSessionId}. Subscription updates as soon as webhook confirmation arrives.`,
+      });
+    }
+  }, [returnSessionId]);
 
   const data = billingQuery.data;
 
@@ -49,6 +58,9 @@ export function BillingPage() {
       const res = await initiateCheckout(apiBaseUrl, session.token, 'pro');
       setPendingCheckout({
         checkoutSessionId: res.checkoutSessionId,
+        clientSecret: res.clientSecret,
+        publishableKey: res.publishableKey,
+        mode: res.mode,
         targetPlanCode: res.targetPlanCode === 'free' ? 'free' : 'pro',
         status: res.status,
         paymentProvider: res.paymentProvider ?? 'stripe_test',
@@ -84,7 +96,7 @@ export function BillingPage() {
       ]);
       setNotice({
         tone: 'success',
-        text: `Signed billing webhook verified — workspace upgraded to ${res.subscription.planName} (${res.subscription.planCode}).`,
+        text: `Payment verified — workspace upgraded to ${res.subscription.planName} (${res.subscription.planCode}).`,
       });
     } catch (err) {
       setNotice({
@@ -112,6 +124,8 @@ export function BillingPage() {
     }
   }
 
+  const isPro = data?.planCode === 'pro';
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -129,10 +143,10 @@ export function BillingPage() {
                 <dt className="text-[11px] font-semibold uppercase tracking-wider orbit-text-muted">
                   Current Plan
                 </dt>
-                <dd className="mt-1.5 flex items-center gap-2 text-lg font-bold uppercase text-cyan-400">
+                <dd className="mt-1.5 flex items-center gap-2 text-lg font-bold uppercase orbit-accent">
                   <span>{data.planCode}</span>
-                  <Badge tone={data.planCode === 'pro' ? 'success' : 'neutral'}>
-                    {data.planCode === 'pro' ? 'Active Pro' : 'Starter Quota'}
+                  <Badge tone={isPro ? 'success' : 'neutral'}>
+                    {isPro ? 'Pro Plan Active' : 'Starter Quota'}
                   </Badge>
                 </dd>
               </div>
@@ -165,11 +179,17 @@ export function BillingPage() {
               </div>
             </dl>
 
-            <div className="flex flex-wrap gap-2 border-t border-[var(--border-subtle)] pt-4">
-              <Button disabled={busyAction !== null} onClick={() => void handleStartUpgrade()}>
-                <Sparkles className="h-4 w-4" />
-                {busyAction === 'checkout' ? 'Initiating…' : 'Upgrade to Pro'}
-              </Button>
+            <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-4">
+              {isPro ? (
+                <Badge tone="success">
+                  <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Pro Subscription Active
+                </Badge>
+              ) : (
+                <Button disabled={busyAction !== null} onClick={() => void handleStartUpgrade()}>
+                  <CreditCard className="h-4 w-4" />
+                  {busyAction === 'checkout' ? 'Initiating…' : 'Upgrade to Pro'}
+                </Button>
+              )}
               <Button
                 variant="secondary"
                 disabled={busyAction !== null}
@@ -180,76 +200,43 @@ export function BillingPage() {
             </div>
           </Card>
 
-          {pendingCheckout && (
-            <Card className="space-y-3 border-cyan-400/40">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <CreditCard className="h-4 w-4 text-cyan-400" />
-                  <CardTitle>Interactive Test Checkout Sandbox</CardTitle>
-                </div>
-                <Badge tone="warning">{pendingCheckout.status}</Badge>
-              </div>
-              <p className="text-xs leading-relaxed orbit-text-secondary">
-                Session{' '}
-                <code className="font-mono text-cyan-400">{pendingCheckout.checkoutSessionId}</code>{' '}
-                is awaiting a signed webhook confirmation for plan{' '}
-                <strong className="uppercase orbit-text-primary">
-                  {pendingCheckout.targetPlanCode}
-                </strong>
-                . Real upgrades never trust client clicks directly; clicking confirm dispatches an
-                HMAC-signed <code className="font-mono">checkout.session.completed</code> webhook in{' '}
-                <code className="font-mono">
-                  {pendingCheckout.paymentProvider ?? 'stripe_test'}
-                </code>{' '}
-                mode.
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                {(pendingCheckout.paymentProvider ?? 'stripe_test') === 'stripe_test' && (
-                  <Button
-                    disabled={busyAction !== null}
-                    onClick={() => void handleCompleteTestPayment()}
-                  >
-                    <ShieldCheck className="h-4 w-4" />
-                    {busyAction === 'complete-test'
-                      ? 'Verifying Signed Webhook…'
-                      : 'Complete Test Payment & Activate Pro'}
-                  </Button>
-                )}
-                <Button variant="ghost" size="sm" onClick={() => setPendingCheckout(null)}>
-                  Dismiss
-                </Button>
-              </div>
-            </Card>
+          {pendingCheckout && !isPro && (
+            <EmbeddedCheckoutPanel
+              checkout={pendingCheckout}
+              busy={busyAction === 'complete-test'}
+              onCompleteTestCheckout={handleCompleteTestPayment}
+              onDismiss={() => setPendingCheckout(null)}
+            />
           )}
 
           <div className="grid gap-4 md:grid-cols-2">
             <Card>
               <div className="flex items-center justify-between">
                 <CardTitle>Starter Tier</CardTitle>
-                {data.planCode === 'free' && <Badge tone="info">Current</Badge>}
+                {!isPro && <Badge tone="info">Current</Badge>}
               </div>
               <p className="mt-1 text-2xl font-bold orbit-text-primary">$0 / month</p>
               <ul className="mt-3 space-y-2 text-sm orbit-text-secondary">
                 <li className="flex items-center gap-2">
-                  <Check className="h-4 w-4 text-emerald-400" /> 25 AI requests / month
+                  <Check className="h-4 w-4 text-emerald-500" /> 25 AI requests / month
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="h-4 w-4 text-emerald-400" /> Up to 3 organization seats
+                  <Check className="h-4 w-4 text-emerald-500" /> Up to 3 organization seats
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="h-4 w-4 text-emerald-400" /> Human-in-the-loop approvals &amp;
+                  <Check className="h-4 w-4 text-emerald-500" /> Human-in-the-loop approvals &amp;
                   audit logs
                 </li>
               </ul>
             </Card>
 
-            <Card className="border-indigo-400/40">
+            <Card>
               <div className="flex items-center justify-between">
                 <CardTitle>OrbitDesk Pro</CardTitle>
-                {data.planCode === 'pro' ? (
+                {isPro ? (
                   <Badge tone="success">Current</Badge>
                 ) : (
-                  <Badge tone="info">Recommended</Badge>
+                  <Badge tone="info">$49 / mo</Badge>
                 )}
               </div>
               <p className="mt-1 text-2xl font-bold orbit-text-primary">
@@ -257,16 +244,16 @@ export function BillingPage() {
               </p>
               <ul className="mt-3 space-y-2 text-sm orbit-text-secondary">
                 <li className="flex items-center gap-2">
-                  <Check className="h-4 w-4 text-cyan-400" /> High-volume Gemini RAG &amp; workflow
+                  <Check className="orbit-accent h-4 w-4" /> High-volume Gemini RAG &amp; workflow
                   runs
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="h-4 w-4 text-cyan-400" /> Cross-platform Jira, Slack, Drive
-                  &amp; GitHub sync
+                  <Check className="orbit-accent h-4 w-4" /> Cross-platform Jira, Slack, Drive &amp;
+                  GitHub sync
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="h-4 w-4 text-cyan-400" /> Periodic background auto-sync &amp;
-                  priority queues
+                  <Check className="orbit-accent h-4 w-4" /> Periodic background auto-sync &amp;
+                  GraphQL API access
                 </li>
               </ul>
             </Card>

@@ -27,7 +27,7 @@ export function WorkflowRunDetail({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-base font-semibold orbit-text-primary">
-            Run <code className="font-mono text-xs text-cyan-400">{detail.workflowRun.id}</code>
+            Run <code className="orbit-accent font-mono text-xs">{detail.workflowRun.id}</code>
           </h2>
           <p className="mt-0.5 text-xs orbit-text-secondary">
             Status: <strong className="orbit-text-primary">{detail.workflowRun.status}</strong>
@@ -76,7 +76,7 @@ export function WorkflowRunDetail({
               className="orbit-subsurface flex items-center justify-between rounded-xl px-3.5 py-2"
             >
               <span className="orbit-text-primary">
-                <span className="font-mono text-xs text-cyan-400">{s.stepOrder}.</span>{' '}
+                <span className="orbit-accent font-mono text-xs">{s.stepOrder}.</span>{' '}
                 <strong>{s.stepName}</strong>
               </span>
               <div className="flex items-center gap-2">

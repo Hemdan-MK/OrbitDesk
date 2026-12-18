@@ -184,7 +184,9 @@ export class DeterministicLocalLlmProvider implements LlmProvider {
         ? [
             `No authorized passages were retrieved from: ${missingProviders.join(', ')}. Root-cause signals from those tools remain unverified.`,
           ]
-        : [];
+        : [
+            'Real-time runtime metrics, APM traces, and production database telemetry are outside connected document sources.',
+          ];
 
     const themeSummaryLines = themes.map(
       (t) => `- ${t.theme} (${t.count} item(s): ${t.sourceRefs.join(', ')})`,

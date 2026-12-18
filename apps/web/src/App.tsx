@@ -12,10 +12,7 @@ import { BillingPage } from './pages/BillingPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { IntegrationsPage } from './pages/IntegrationsPage';
 import { KnowledgePage } from './pages/KnowledgePage';
-import { OnboardingPage } from './pages/OnboardingPage';
-import { OrgSettingsPage } from './pages/OrgSettingsPage';
-import { ProfileSettingsPage } from './pages/ProfileSettingsPage';
-import { ReportsPage } from './pages/ReportsPage';
+import { SettingsHubPage } from './pages/SettingsHubPage';
 import { TeamPage } from './pages/TeamPage';
 import { WorkflowsPage } from './pages/WorkflowsPage';
 
@@ -68,15 +65,19 @@ export function App({ apiBaseUrl = DEFAULT_API_BASE_URL }: { apiBaseUrl?: string
               }
             >
               <Route path="/" element={<DashboardPage />} />
-              <Route path="/onboarding" element={<OnboardingPage />} />
+              <Route path="/onboarding" element={<SettingsHubPage initialTab="onboarding" />} />
               <Route path="/assistant" element={<AssistantPage />} />
               <Route path="/integrations" element={<IntegrationsPage />} />
               <Route path="/knowledge" element={<KnowledgePage />} />
-              <Route path="/workflows" element={<WorkflowsPage />} />
+              <Route path="/workflows" element={<WorkflowsPage initialTab="runs" />} />
               <Route path="/approvals" element={<ApprovalCenterPage />} />
-              <Route path="/reports" element={<ReportsPage />} />
-              <Route path="/settings/organization" element={<OrgSettingsPage />} />
-              <Route path="/settings/profile" element={<ProfileSettingsPage />} />
+              <Route path="/reports" element={<WorkflowsPage initialTab="reports" />} />
+              <Route path="/settings" element={<SettingsHubPage initialTab="organization" />} />
+              <Route
+                path="/settings/organization"
+                element={<SettingsHubPage initialTab="organization" />}
+              />
+              <Route path="/settings/profile" element={<SettingsHubPage initialTab="profile" />} />
               <Route path="/settings/team" element={<TeamPage />} />
               <Route path="/billing" element={<BillingPage />} />
               <Route path="/audit" element={<AuditLogsPage />} />

@@ -66,6 +66,8 @@ const ApiConfigSchema = BaseConfigSchema.extend({
   PAYMENT_PROVIDER: z.string().default('stripe_test'),
   PAYMENT_API_KEY: z.string().optional(),
   PAYMENT_WEBHOOK_SECRET: z.string().optional(),
+  STRIPE_PUBLISHABLE_KEY: z.string().optional(),
+  STRIPE_PRO_PRICE_ID: z.string().optional(),
   AUTO_SYNC_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).default(15),
 }).superRefine((data, ctx) => {
   if (data.NODE_ENV === 'production') {

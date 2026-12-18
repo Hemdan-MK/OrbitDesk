@@ -32,7 +32,7 @@ export function AuditLogsPage() {
               className="orbit-surface flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 text-sm"
             >
               <div>
-                <strong className="font-mono text-cyan-400">{evt.action}</strong>{' '}
+                <strong className="orbit-accent font-mono">{evt.action}</strong>{' '}
                 <span className="orbit-text-muted">·</span>{' '}
                 <span className="orbit-text-secondary">{evt.resourceType}</span>
               </div>

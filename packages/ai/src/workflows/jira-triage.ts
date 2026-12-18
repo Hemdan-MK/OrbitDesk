@@ -216,17 +216,36 @@ export async function executeJiraTriageWorkflow(
           decryptSecret(conn.encrypted_credentials, deps.encryptionMasterKey),
         ) as Record<string, string>;
 
+        const safeProjectKey =
+          typeof run.input_json.projectKey === 'string' &&
+          /^[A-Z][A-Z0-9_]{0,19}$/.test(run.input_json.projectKey.trim().toUpperCase())
+            ? run.input_json.projectKey.trim().toUpperCase()
+            : undefined;
+
         const jiraClient = new JiraClient({ allowPrivateForTest: deps.allowPrivateForTest });
-        const rawIssues = await jiraClient.searchIssues(
-          {
-            baseUrl: conn.base_url,
-            email: creds.email,
-            apiToken: creds.apiToken,
-            accessToken: creds.accessToken,
-          },
-          run.input_json.jql ?? 'resolution = Unresolved ORDER BY priority DESC, updated DESC',
+        const jiraAuth = {
+          baseUrl: conn.base_url,
+          email: creds.email,
+          apiToken: creds.apiToken,
+          accessToken: creds.accessToken,
+        };
+        const defaultJql = safeProjectKey
+          ? `project = "${safeProjectKey}" AND resolution = Unresolved ORDER BY priority DESC, updated DESC`
+          : 'resolution = Unresolved ORDER BY priority DESC, updated DESC';
+
+        let rawIssues = await jiraClient.searchIssues(
+          jiraAuth,
+          run.input_json.jql ?? defaultJql,
           run.input_json.maxResults ?? 20,
         );
+
+        if (rawIssues.length === 0 && !run.input_json.jql && safeProjectKey) {
+          rawIssues = await jiraClient.searchIssues(
+            jiraAuth,
+            `project = "${safeProjectKey}" ORDER BY updated DESC`,
+            run.input_json.maxResults ?? 20,
+          );
+        }
 
         const normalized = rawIssues.map((issue) =>
           normalizeJiraIssue(issue, conn.base_url, run.organization_id),
@@ -241,7 +260,10 @@ export async function executeJiraTriageWorkflow(
           }),
         }));
         const allTexts = chunkPlans.flatMap((p) => p.chunks.map((c) => c.content));
-        const embeddings = allTexts.length > 0 ? await deps.embeddingProvider.embed(allTexts) : [];
+        const embeddings =
+          allTexts.length > 0
+            ? await deps.embeddingProvider.embed(allTexts, { taskType: 'RETRIEVAL_DOCUMENT' })
+            : [];
         let cursor = 0;
 
         const client = await deps.pool.connect();
@@ -313,6 +335,10 @@ export async function executeJiraTriageWorkflow(
               );
             }
           }
+          await client.query(
+            'UPDATE integration_connections SET last_synced_at = NOW(), updated_at = NOW() WHERE id = $1',
+            [conn.id],
+          );
           await client.query('COMMIT');
         } catch (err) {
           await client.query('ROLLBACK');
@@ -324,6 +350,7 @@ export async function executeJiraTriageWorkflow(
         step1Output = {
           syncedCount: normalized.length,
           issueKeys: normalized.map((i) => i.externalId),
+          issueTitles: normalized.slice(0, 6).map((i) => `${i.externalId}: ${i.title}`),
         };
         await markStepCompleted(deps.pool, run.id, 'fetch_jira_issues', step1Output);
       } catch (error) {
@@ -353,9 +380,14 @@ export async function executeJiraTriageWorkflow(
           throw new Error('Simulated transient AI analysis failure');
         }
 
+        const safeProjectKey =
+          typeof run.input_json.projectKey === 'string' &&
+          /^[A-Z][A-Z0-9_]{0,19}$/.test(run.input_json.projectKey.trim().toUpperCase())
+            ? run.input_json.projectKey.trim().toUpperCase()
+            : undefined;
         const question =
           run.input_json.question ??
-          'Summarize recurring unresolved high-priority Jira problems and propose follow-ups.';
+          `Triage unresolved Jira issues${safeProjectKey ? ` in project ${safeProjectKey}` : ''}, summarize recurring problems or active work across all priorities (highlighting highest/high first), and propose concrete follow-up Jira tasks.`;
         const principals = buildUserPrincipals({
           organizationId: job.organizationId,
           userId: job.actorUserId,
@@ -363,61 +395,86 @@ export async function executeJiraTriageWorkflow(
           role: job.actorRole,
         });
 
-        const [qEmbed] = await deps.embeddingProvider.embed([question]);
-        const retrieved = await retrieveAuthorizedContext(deps.pool, {
-          organizationId: job.organizationId,
-          userPrincipals: principals,
-          query: question,
-          queryEmbedding: qEmbed ?? [],
-          limit: 12,
-        });
-
         const issueKeys = Array.isArray(step1Output.issueKeys)
           ? (step1Output.issueKeys as string[])
           : [];
-        const passages =
-          retrieved.length > 0
-            ? retrieved.map((p) => ({ ...p, score: Math.max(p.score, 0.5) }))
-            : issueKeys.length > 0
-              ? (
-                  await deps.pool.query<{
-                    chunk_id: string;
-                    external_item_id: string;
-                    source_ref: string;
-                    title: string;
-                    content: string;
-                    section_title: string | null;
-                    url: string | null;
-                    status: string | null;
-                    priority: string | null;
-                  }>(
-                    `
-                    SELECT kc.id AS chunk_id, kc.external_item_id, kc.source_ref, ei.title,
-                           kc.content, kc.section_title, ei.url, ei.status, ei.priority
-                    FROM knowledge_chunks kc
-                    JOIN external_items ei ON ei.id = kc.external_item_id AND ei.organization_id = kc.organization_id
-                    WHERE kc.organization_id = $1
-                      AND kc.provider = 'jira'
-                      AND kc.source_ref = ANY($3::text[])
-                      AND (kc.visibility = 'org' OR kc.allowed_principals && $2::text[])
-                    LIMIT 10
-                    `,
-                    [job.organizationId, principals, issueKeys],
-                  )
-                ).rows.map((r) => ({
-                  chunkId: r.chunk_id,
-                  externalItemId: r.external_item_id,
-                  provider: 'jira' as const,
-                  sourceRef: r.source_ref,
-                  title: r.title,
-                  content: r.content,
-                  sectionTitle: r.section_title,
-                  url: r.url,
-                  status: r.status,
-                  priority: r.priority,
-                  score: 0.5,
-                }))
-              : [];
+        const issueTitles = Array.isArray(step1Output.issueTitles)
+          ? (step1Output.issueTitles as string[]).join('; ')
+          : '';
+
+        const directJiraPassages =
+          issueKeys.length > 0
+            ? (
+                await deps.pool.query<{
+                  chunk_id: string;
+                  external_item_id: string;
+                  source_ref: string;
+                  title: string;
+                  content: string;
+                  section_title: string | null;
+                  url: string | null;
+                  status: string | null;
+                  priority: string | null;
+                }>(
+                  `
+                  SELECT kc.id AS chunk_id, kc.external_item_id, kc.source_ref, ei.title,
+                         kc.content, kc.section_title, ei.url, ei.status, ei.priority
+                  FROM knowledge_chunks kc
+                  JOIN external_items ei ON ei.id = kc.external_item_id AND ei.organization_id = kc.organization_id
+                  WHERE kc.organization_id = $1
+                    AND kc.provider = 'jira'
+                    AND kc.source_ref = ANY($3::text[])
+                    AND (kc.visibility = 'org' OR kc.allowed_principals && $2::text[])
+                  ORDER BY ei.synced_at DESC, kc.chunk_index ASC
+                  LIMIT 12
+                  `,
+                  [job.organizationId, principals, issueKeys],
+                )
+              ).rows.map((r) => ({
+                chunkId: r.chunk_id,
+                externalItemId: r.external_item_id,
+                provider: 'jira' as const,
+                sourceRef: r.source_ref,
+                title: r.title,
+                content: r.content,
+                sectionTitle: r.section_title,
+                url: r.url,
+                status: r.status,
+                priority: r.priority,
+                score: 0.85,
+              }))
+            : [];
+
+        const [qEmbed] = await deps.embeddingProvider.embed(
+          [`${question}${issueTitles ? ` Related Jira issues: ${issueTitles}` : ''}`],
+          { taskType: 'RETRIEVAL_QUERY' },
+        );
+
+        const fallbackJiraPassages =
+          directJiraPassages.length === 0
+            ? await retrieveAuthorizedContext(deps.pool, {
+                organizationId: job.organizationId,
+                userPrincipals: principals,
+                query: question,
+                queryEmbedding: qEmbed ?? [],
+                providers: ['jira'],
+                limit: 12,
+              })
+            : [];
+
+        const jiraPassages =
+          directJiraPassages.length > 0 ? directJiraPassages : fallbackJiraPassages;
+
+        const crossPlatformPassages = await retrieveAuthorizedContext(deps.pool, {
+          organizationId: job.organizationId,
+          userPrincipals: principals,
+          query: `${question}${issueTitles ? ` Related Jira issues: ${issueTitles}` : ''}`,
+          queryEmbedding: qEmbed ?? [],
+          providers: ['slack', 'google_drive', 'github'],
+          limit: 4,
+        });
+
+        const passages = [...jiraPassages, ...crossPlatformPassages];
 
         const analysis = await analyzeAndRespond({
           question,

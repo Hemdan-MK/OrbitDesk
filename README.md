@@ -124,13 +124,13 @@ scripts/
 
 ## Frontend Routes (`apps/web`)
 
-The Obsidian Cyber-Command React 19 workspace (`React Router`, `TanStack Query`, `React Hook Form` + `Zod`, `Tailwind CSS`) includes Dark/Light theme switching, a `Ctrl+K` Command Palette, cross-tab `localStorage` session synchronization with redirect-back, interactive `stripe_test` checkout completion, and exposes all 13 enterprise screens:
+The React 19 workspace (`React Router`, `TanStack Query`, `Recharts`, `@stripe/react-stripe-js`, `Tailwind CSS`) features three selectable themes (**Apple Liquid Glass**, **Linear Graphite**, **Editorial Paper**), a collapsible sidebar with `Ctrl+K` Command Palette, cross-tab `localStorage` session persistence, Stripe Embedded Checkout, unified Workflows & Evidence Reports (with Save-from-Assistant support), and a GraphQL Explorer:
 
 - `/login` & `/register` — authentication and organization onboarding
-- `/`, `/onboarding` — operational KPI dashboard & guided checklist
-- `/assistant`, `/workflows`, `/approvals`, `/reports` — grounded Q&A, BullMQ triage runs, Approval Center, and Evidence-Backed Reports (`Verified Facts`, `Inferences`, `Recommendations`, `Unknowns`)
-- `/integrations`, `/knowledge` — Jira, Slack, Google Drive, and GitHub connection/sync management & retrieval search
-- `/settings/organization`, `/settings/profile`, `/settings/team`, `/billing`, `/audit` — tenant settings, team RBAC, quotas/billing, and audit logs
+- `/`, `/assistant` — operational telemetry dashboard & multi-turn AI Assistant (with `Save to Reports`)
+- `/workflows`, `/approvals`, `/reports` — unified BullMQ triage runs (`project = <PROJECT>` JQL scoping) + Evidence Reports hub & Human Approval Center
+- `/integrations`, `/knowledge` — Jira, Slack, Google Drive, GitHub sync (manual & periodic BullMQ auto-sync), vector search, and `POST /api/v1/graphql` Explorer
+- `/settings`, `/settings/organization`, `/settings/profile`, `/onboarding`, `/settings/team`, `/billing`, `/audit` — Settings Hub, Team RBAC, Stripe Embedded Checkout, and Audit Logs
 
 ## Documentation
 

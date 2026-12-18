@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Sparkles } from 'lucide-react';
+import { Bookmark, Check, Send } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import type { IntegrationProvider } from '@orbitdesk/contracts';
 import { EvidenceReportCard } from '../components/EvidenceReportCard';
 import { ConversationSidebar } from '../components/assistant/ConversationSidebar';
@@ -11,6 +12,7 @@ import {
   fetchConversationDetail,
   fetchConversations,
   fetchDashboardOverview,
+  saveEvidenceReport,
   sendConversationMessage,
   type AssistantReply,
 } from '../lib/api';
@@ -23,8 +25,8 @@ const PROVIDERS: Array<{ id: IntegrationProvider; label: string }> = [
 ];
 
 const STARTER_PROMPTS = [
+  'Summarize open Jira issues in KAN and recommend next tasks',
   'Why are payment webhook timeouts happening?',
-  'Summarize recent Jira issues and GitHub pull requests',
   'What operational runbooks exist in Google Drive?',
 ];
 
@@ -35,6 +37,7 @@ export function AssistantPage() {
   const [selectedProviders, setSelectedProviders] = useState<IntegrationProvider[]>([]);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
   const [repliesByConv, setRepliesByConv] = useState<Record<string, AssistantReply[]>>({});
+  const [savedReplyIds, setSavedReplyIds] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -101,6 +104,31 @@ export function AssistantPage() {
     }
   }
 
+  async function handleSaveReport(reply: AssistantReply) {
+    if (!session) return;
+    setError(null);
+    try {
+      await saveEvidenceReport(apiBaseUrl, session.token, {
+        title: reply.content.slice(0, 80),
+        sourceType: 'assistant',
+        sourceId: activeConvId ?? undefined,
+        model: reply.model,
+        summary: {
+          answer: reply.content,
+          verifiedFacts: reply.verifiedFacts,
+          inferences: reply.inferences,
+          recommendations: reply.recommendations,
+          unknowns: reply.unknowns,
+          citations: reply.citations,
+        },
+      });
+      setSavedReplyIds((prev) => ({ ...prev, [reply.id]: true }));
+      await queryClient.invalidateQueries({ queryKey: ['reports'] });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed saving report');
+    }
+  }
+
   const aiBackend = overviewQuery.data?.aiMetrics.aiProvider;
   const ragBackend = overviewQuery.data?.aiMetrics.embeddingProvider;
   const currentReplies = activeConvId ? (repliesByConv[activeConvId] ?? []) : [];
@@ -137,23 +165,20 @@ export function AssistantPage() {
         <div className="space-y-4 lg:col-span-3">
           <Card>
             <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap gap-3">
-                  {PROVIDERS.map((p) => (
-                    <label
-                      key={p.id}
-                      className="orbit-subsurface inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium orbit-text-primary"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedProviders.includes(p.id)}
-                        onChange={() => toggleProvider(p.id)}
-                        className="accent-cyan-400"
-                      />
-                      {p.label}
-                    </label>
-                  ))}
-                </div>
+              <div className="flex flex-wrap gap-2">
+                {PROVIDERS.map((p) => (
+                  <label
+                    key={p.id}
+                    className="orbit-subsurface inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium orbit-text-primary"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedProviders.includes(p.id)}
+                      onChange={() => toggleProvider(p.id)}
+                    />
+                    {p.label}
+                  </label>
+                ))}
               </div>
 
               <div className="flex flex-wrap gap-2">
@@ -166,7 +191,7 @@ export function AssistantPage() {
                   className="min-w-[260px] flex-1 rounded-xl px-3.5 py-2.5 text-sm"
                 />
                 <Button type="submit" disabled={busy}>
-                  <Sparkles className="h-4 w-4" />
+                  <Send className="h-3.5 w-3.5" />
                   {busy ? 'Analyzing…' : 'Ask OrbitDesk'}
                 </Button>
               </div>
@@ -177,7 +202,7 @@ export function AssistantPage() {
                     key={sample}
                     type="button"
                     onClick={() => setQuestion(sample)}
-                    className="orbit-subsurface rounded-full px-3 py-1 text-xs orbit-text-secondary transition hover:border-cyan-400/50 hover:text-[var(--text-primary)]"
+                    className="orbit-subsurface rounded-full px-3 py-1 text-xs orbit-text-secondary transition hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
                   >
                     {sample}
                   </button>
@@ -195,7 +220,26 @@ export function AssistantPage() {
                   <span className="font-mono text-xs orbit-text-muted">
                     Model: {r.model} {r.latencyMs !== undefined ? `· ${r.latencyMs} ms` : ''}
                   </span>
-                  {r.abstained && <Badge tone="warning">Abstained: insufficient evidence</Badge>}
+                  <div className="flex items-center gap-2">
+                    {r.abstained && <Badge tone="warning">Abstained: insufficient evidence</Badge>}
+                    {savedReplyIds[r.id] ? (
+                      <Link
+                        to="/reports"
+                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-500"
+                      >
+                        <Check className="h-3.5 w-3.5" /> Saved to Reports
+                      </Link>
+                    ) : (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void handleSaveReport(r)}
+                      >
+                        <Bookmark className="h-3.5 w-3.5" />
+                        Save to Reports
+                      </Button>
+                    )}
+                  </div>
                 </div>
 
                 <EvidenceReportCard

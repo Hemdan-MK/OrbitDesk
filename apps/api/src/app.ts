@@ -31,9 +31,11 @@ import { createAuditRouter } from './routes/audit.routes.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import { createBillingRouter } from './routes/billing.routes.js';
 import { createConversationsRouter } from './routes/conversations.routes.js';
+import { createGraphqlRouter } from './routes/graphql.routes.js';
 import { createIntegrationsRouter } from './routes/integrations.routes.js';
 import { createMetricsRouter } from './routes/metrics.routes.js';
 import { createOrganizationsRouter } from './routes/organizations.routes.js';
+import { createReportsRouter } from './routes/reports.routes.js';
 import { createToolExecutionsRouter } from './routes/tool-executions.routes.js';
 import { createWorkflowsRouter } from './routes/workflows.routes.js';
 import { buildOrgToolRegistry } from './services/tool-execution.service.js';
@@ -244,8 +246,14 @@ export function createApp(options: CreateAppOptions): Express {
         webhookSecret: paymentWebhookSecret,
         paymentProvider: options.config.PAYMENT_PROVIDER,
         nodeEnv: options.config.NODE_ENV,
+        paymentApiKey: options.config.PAYMENT_API_KEY,
+        stripePublishableKey: options.config.STRIPE_PUBLISHABLE_KEY,
+        stripeProPriceId: options.config.STRIPE_PRO_PRICE_ID,
+        webOrigin: options.config.WEB_ORIGIN,
       }),
     );
+    v1Router.use(createReportsRouter({ pool: options.pool }));
+    v1Router.use(createGraphqlRouter({ pool: options.pool }));
     v1Router.use(
       createMetricsRouter(options.pool, {
         aiProvider: llmProvider.name,

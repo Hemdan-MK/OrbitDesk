@@ -15,7 +15,7 @@ export function SyncedIssuesList({ issues }: { issues: JiraIssueItem[] }) {
               className="orbit-subsurface flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-2.5"
             >
               <div>
-                <strong className="font-mono text-cyan-400">{issue.key}</strong>{' '}
+                <strong className="orbit-accent font-mono">{issue.key}</strong>{' '}
                 <span className="orbit-text-muted">·</span>{' '}
                 <span className="orbit-text-primary">{issue.title}</span>
               </div>

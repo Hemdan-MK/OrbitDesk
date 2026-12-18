@@ -57,7 +57,8 @@ test.describe.serial('OrbitDesk Full-Application Regression Suite', () => {
 
     // 1c. Onboarding: Create Org B, then switch back to Org A via #org-switcher
     const nav = ownerPage.getByRole('navigation', { name: 'Main Navigation' });
-    await nav.getByRole('link', { name: 'Onboarding' }).click();
+    await nav.getByRole('link', { name: 'Settings' }).click();
+    await ownerPage.getByRole('tab', { name: 'Onboarding' }).click();
     await expect(ownerPage.getByRole('heading', { name: 'Organization Onboarding' })).toBeVisible();
 
     await ownerPage.getByLabel('Organization Name').fill('Beta Sandbox Org');
@@ -68,19 +69,19 @@ test.describe.serial('OrbitDesk Full-Application Regression Suite', () => {
     await expect(ownerPage.locator('#org-switcher')).toHaveValue(orgAId);
 
     // 1d. Organization & Profile Settings persistence
-    await nav.getByRole('link', { name: 'Org Settings' }).click();
+    await ownerPage.getByRole('tab', { name: 'Organization' }).click();
     await expect(ownerPage.getByRole('heading', { name: 'Organization Settings' })).toBeVisible();
     await ownerPage.getByLabel('Organization Name').fill('Alpha Ops Enterprise');
     await ownerPage.getByRole('button', { name: 'Save Organization' }).click();
     await expect(ownerPage.getByText('Organization settings updated.')).toBeVisible();
 
-    await nav.getByRole('link', { name: 'Profile' }).click();
+    await ownerPage.getByRole('tab', { name: 'Profile' }).click();
     await expect(ownerPage.getByRole('heading', { name: 'User Profile Settings' })).toBeVisible();
     await ownerPage.getByLabel('Display Name').fill('Regression Owner Updated');
     await ownerPage.getByRole('button', { name: 'Save Profile' }).click();
     await expect(ownerPage.getByText('Profile updated.')).toBeVisible();
 
-    await ownerPage.reload();
+    await ownerPage.goto(`${stack.webUrl}/settings/profile`);
     await expect(ownerPage.getByLabel('Display Name')).toHaveValue('Regression Owner Updated');
   });
 
@@ -210,7 +211,8 @@ test.describe.serial('OrbitDesk Full-Application Regression Suite', () => {
       await expect(memberPage.getByRole('heading', { name: 'Operations Dashboard' })).toBeVisible();
 
       const memberNav = memberPage.getByRole('navigation', { name: 'Main Navigation' });
-      await memberNav.getByRole('link', { name: 'Onboarding' }).click();
+      await memberNav.getByRole('link', { name: 'Settings' }).click();
+      await memberPage.getByRole('tab', { name: 'Onboarding' }).click();
       await memberPage.getByLabel('Invitation Token').fill(inviteTokenForMember);
       await memberPage.getByRole('button', { name: 'Accept Invitation' }).click();
       await expect(memberPage.getByText('Joined organization with role "member".')).toBeVisible();
@@ -271,7 +273,7 @@ test.describe.serial('OrbitDesk Full-Application Regression Suite', () => {
     const nav = ownerPage.getByRole('navigation', { name: 'Main Navigation' });
 
     // 5a. Launch Workflow #1 -> awaits approval -> mock Jira write count stays 0
-    await nav.getByRole('link', { name: 'Workflows' }).click();
+    await nav.getByRole('link', { name: 'Workflows & Reports' }).click();
     await expect(
       ownerPage.getByRole('heading', { name: 'Workflow Execution History' }),
     ).toBeVisible();
@@ -288,7 +290,7 @@ test.describe.serial('OrbitDesk Full-Application Regression Suite', () => {
     expect(mocks.getCreatedIssuesCount()).toBe(1);
 
     // 5c. Launch Workflow #2 -> Reject action -> mock Jira write count remains 1
-    await nav.getByRole('link', { name: 'Workflows' }).click();
+    await nav.getByRole('link', { name: 'Workflows & Reports' }).click();
     await ownerPage.getByLabel('Target Jira Project Key').fill('OPS');
     await ownerPage.getByRole('button', { name: 'Run Jira Triage Workflow' }).click();
     await expect(ownerPage.getByText('Status: awaiting_approval')).toBeVisible({ timeout: 25_000 });
@@ -298,8 +300,9 @@ test.describe.serial('OrbitDesk Full-Application Regression Suite', () => {
     await expect(ownerPage.getByText('rejected').first()).toBeVisible();
     expect(mocks.getCreatedIssuesCount()).toBe(1);
 
-    // 5d. Verify Evidence Reports screen
-    await nav.getByRole('link', { name: 'Evidence Reports' }).click();
+    // 5d. Verify unified Evidence Reports tab
+    await nav.getByRole('link', { name: 'Workflows & Reports' }).click();
+    await ownerPage.getByRole('tab', { name: 'Evidence Reports' }).click();
     await expect(ownerPage.getByRole('heading', { name: 'Evidence-Backed Reports' })).toBeVisible();
     await expect(ownerPage.getByText('Verified Facts').first()).toBeVisible();
     await expect(ownerPage.getByText('Inferences').first()).toBeVisible();
@@ -320,6 +323,10 @@ test.describe.serial('OrbitDesk Full-Application Regression Suite', () => {
 
     await ownerPage.getByRole('button', { name: 'Upgrade to Pro' }).click();
     await expect(ownerPage.getByText(/Checkout session/i)).toBeVisible();
+    await ownerPage.getByRole('button', { name: 'Fill Test Card 4242' }).click();
+    await ownerPage.getByRole('button', { name: 'Pay $49.00 & Subscribe' }).click();
+    await expect(ownerPage.getByText(/Pro Subscription Active/i)).toBeVisible();
+    await expect(ownerPage.getByRole('button', { name: 'Upgrade to Pro' })).toHaveCount(0);
 
     await ownerPage.getByRole('button', { name: 'Cancel at Period End' }).click();
     await expect(ownerPage.getByText('Subscription marked to cancel at period end.')).toBeVisible();

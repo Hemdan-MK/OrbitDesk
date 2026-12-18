@@ -154,7 +154,7 @@ export function TeamPage() {
         </form>
 
         {lastToken && (
-          <p className="orbit-subsurface rounded-xl p-3 font-mono text-xs text-cyan-400">
+          <p className="orbit-subsurface orbit-accent rounded-xl p-3 font-mono text-xs">
             Generated single-use token: {lastToken}
           </p>
         )}
