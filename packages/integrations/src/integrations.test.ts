@@ -159,4 +159,67 @@ describe('@orbitdesk/integrations Gemini RAG embeddings', () => {
     );
     expect(resolveEmbeddingProvider({ LLM_PROVIDER: 'gemini' }).name).toBe('local_deterministic');
   });
+
+  it('batches texts in groups of 50 and returns normalized 256-dim vectors', async () => {
+    const batchSizes: number[] = [];
+    const provider = new GeminiEmbeddingProvider({
+      apiKey: 'fake-gemini-key',
+      client: {
+        models: {
+          embedContent: async (params) => {
+            batchSizes.push(params.contents.length);
+            return {
+              embeddings: params.contents.map((_, idx) => ({
+                values: Array.from({ length: EMBEDDING_DIMENSIONS }, (__, dim) =>
+                  dim === 0 ? 3 + idx : dim === 1 ? 4 : 0,
+                ),
+              })),
+            };
+          },
+        },
+      },
+    });
+
+    const inputs = Array.from({ length: 55 }, (_, i) => `chunk-${i}`);
+    const vectors = await provider.embed(inputs, { taskType: 'RETRIEVAL_DOCUMENT' });
+
+    expect(batchSizes).toEqual([50, 5]);
+    expect(vectors).toHaveLength(55);
+    expect(vectors[0]).toHaveLength(EMBEDDING_DIMENSIONS);
+    expect(vectors[54]).toHaveLength(EMBEDDING_DIMENSIONS);
+  });
+
+  it('retries 429 RESOURCE_EXHAUSTED errors with backoff and succeeds', async () => {
+    let attempts = 0;
+    const provider = new GeminiEmbeddingProvider({
+      apiKey: 'fake-gemini-key',
+      maxRetries: 2,
+      retryDelayMs: 1,
+      client: {
+        models: {
+          embedContent: async () => {
+            attempts++;
+            if (attempts === 1) {
+              throw new Error('429 RESOURCE_EXHAUSTED rate limit');
+            }
+            return {
+              embeddings: [
+                {
+                  values: Array.from({ length: EMBEDDING_DIMENSIONS }, (_, dim) =>
+                    dim === 0 ? 1 : 0,
+                  ),
+                },
+              ],
+            };
+          },
+        },
+      },
+    });
+
+    const vectors = await provider.embed(['retry check'], { taskType: 'RETRIEVAL_QUERY' });
+    expect(attempts).toBe(2);
+    expect(vectors).toHaveLength(1);
+    expect(vectors[0]).toHaveLength(EMBEDDING_DIMENSIONS);
+    expect(vectors[0]?.[0]).toBeCloseTo(1, 5);
+  });
 });

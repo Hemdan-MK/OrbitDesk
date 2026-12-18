@@ -2,6 +2,7 @@ export { chunkText, type ChunkOptions, type TextChunk } from './chunking.js';
 export {
   DeterministicLocalEmbeddingProvider,
   EMBEDDING_DIMENSIONS,
+  GEMINI_EMBED_BATCH_SIZE,
   GeminiEmbeddingProvider,
   OpenAIEmbeddingProvider,
   formatPgVector,

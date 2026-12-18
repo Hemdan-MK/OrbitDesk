@@ -1,6 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
 
 export const EMBEDDING_DIMENSIONS = 256;
+export const GEMINI_EMBED_BATCH_SIZE = 50;
 
 export interface EmbedOptions {
   taskType?: 'RETRIEVAL_DOCUMENT' | 'RETRIEVAL_QUERY';
@@ -82,6 +83,15 @@ export interface GeminiEmbeddingClientLike {
   };
 }
 
+function parseRetryDelayMs(message: string, fallbackMs: number): number {
+  const match = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"|retry in (\d+(?:\.\d+)?)s/i.exec(message);
+  const seconds = Number(match?.[1] ?? match?.[2]);
+  if (Number.isFinite(seconds) && seconds > 0) {
+    return Math.min(65_000, Math.ceil(seconds * 1000) + 1000);
+  }
+  return fallbackMs;
+}
+
 /**
  * Official Google Gemini embeddings provider (`gemini-embedding-001` with 256-dim MRL truncation).
  */
@@ -89,10 +99,20 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
   public readonly name = 'gemini';
   private readonly client: GeminiEmbeddingClientLike;
   private readonly model: string;
+  private readonly maxRetries: number;
+  private readonly retryDelayMs: number;
 
-  constructor(options: { apiKey: string; model?: string; client?: GeminiEmbeddingClientLike }) {
+  constructor(options: {
+    apiKey: string;
+    model?: string;
+    maxRetries?: number;
+    retryDelayMs?: number;
+    client?: GeminiEmbeddingClientLike;
+  }) {
     this.model =
       options.model && options.model.trim().length > 0 ? options.model : 'gemini-embedding-001';
+    this.maxRetries = options.maxRetries ?? 3;
+    this.retryDelayMs = options.retryDelayMs ?? 2000;
     this.client = options.client ?? new GoogleGenAI({ apiKey: options.apiKey });
   }
 
@@ -101,26 +121,60 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
       return [];
     }
 
-    const response = await this.client.models.embedContent({
-      model: this.model,
-      contents: texts,
-      config: {
-        outputDimensionality: EMBEDDING_DIMENSIONS,
-        taskType: options?.taskType ?? 'RETRIEVAL_DOCUMENT',
-      },
-    });
+    const allVectors: number[][] = [];
+    for (let offset = 0; offset < texts.length; offset += GEMINI_EMBED_BATCH_SIZE) {
+      const batch = texts.slice(offset, offset + GEMINI_EMBED_BATCH_SIZE);
+      const response = await this.embedBatchWithRetry(batch, options);
 
-    if (!Array.isArray(response.embeddings) || response.embeddings.length === 0) {
-      throw new Error('Gemini embedding provider returned empty embeddings');
+      if (!Array.isArray(response.embeddings) || response.embeddings.length !== batch.length) {
+        throw new Error(
+          `Gemini embedding provider returned ${response.embeddings?.length ?? 0} embeddings for batch of ${batch.length}`,
+        );
+      }
+
+      for (const entry of response.embeddings) {
+        const values = Array.isArray(entry.values) ? entry.values : [];
+        if (values.length === 0) {
+          throw new Error('Gemini embedding entry missing values');
+        }
+        allVectors.push(normalizeVector(values.slice(0, EMBEDDING_DIMENSIONS)));
+      }
     }
 
-    return response.embeddings.map((entry) => {
-      const values = Array.isArray(entry.values) ? entry.values : [];
-      if (values.length === 0) {
-        throw new Error('Gemini embedding entry missing values');
+    return allVectors;
+  }
+
+  private async embedBatchWithRetry(
+    batch: string[],
+    options?: EmbedOptions,
+  ): Promise<{ embeddings?: Array<{ values?: number[] }> }> {
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
+      try {
+        return await this.client.models.embedContent({
+          model: this.model,
+          contents: batch,
+          config: {
+            outputDimensionality: EMBEDDING_DIMENSIONS,
+            taskType: options?.taskType ?? 'RETRIEVAL_DOCUMENT',
+          },
+        });
+      } catch (error) {
+        lastError = error;
+        const msg = error instanceof Error ? error.message : String(error);
+        const isRetryable =
+          msg.includes('429') ||
+          msg.includes('RESOURCE_EXHAUSTED') ||
+          msg.includes('500') ||
+          msg.includes('503');
+        if (!isRetryable || attempt === this.maxRetries) {
+          break;
+        }
+        const waitMs = parseRetryDelayMs(msg, this.retryDelayMs * Math.pow(2, attempt));
+        await new Promise((resolve) => setTimeout(resolve, waitMs));
       }
-      return normalizeVector(values.slice(0, EMBEDDING_DIMENSIONS));
-    });
+    }
+    throw lastError instanceof Error ? lastError : new Error('Gemini embedding failed');
   }
 }
 
