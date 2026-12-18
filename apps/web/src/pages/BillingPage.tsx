@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Activity, Bot, Check, CheckCircle2, Cpu, CreditCard, DollarSign } from 'lucide-react';
+import { Activity, Check, CheckCircle2, CreditCard, DollarSign } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -217,29 +217,31 @@ export function BillingPage() {
 
             <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-4">
               {isPro ? (
-                <Badge tone="success">
-                  <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Pro Subscription Active
-                </Badge>
+                <>
+                  <Badge tone="success">
+                    <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Pro Subscription Active
+                  </Badge>
+                  <Button
+                    variant="secondary"
+                    disabled={busyAction !== null}
+                    onClick={() => void handleCancel()}
+                  >
+                    {busyAction === 'cancel' ? 'Updating…' : 'Cancel at Period End'}
+                  </Button>
+                  <Button
+                    variant="danger"
+                    disabled={busyAction !== null}
+                    onClick={() => void handleCancelNow()}
+                  >
+                    {busyAction === 'cancel-now' ? 'Canceling…' : 'Subscription Cancel Now'}
+                  </Button>
+                </>
               ) : (
                 <Button disabled={busyAction !== null} onClick={() => void handleStartUpgrade()}>
                   <CreditCard className="h-4 w-4" />
                   {busyAction === 'checkout' ? 'Initiating…' : 'Upgrade to Pro'}
                 </Button>
               )}
-              <Button
-                variant="secondary"
-                disabled={busyAction !== null}
-                onClick={() => void handleCancel()}
-              >
-                {busyAction === 'cancel' ? 'Updating…' : 'Cancel at Period End'}
-              </Button>
-              <Button
-                variant="danger"
-                disabled={busyAction !== null || !isPro}
-                onClick={() => void handleCancelNow()}
-              >
-                {busyAction === 'cancel-now' ? 'Canceling…' : 'Subscription Cancel Now'}
-              </Button>
             </div>
           </Card>
 
@@ -254,41 +256,15 @@ export function BillingPage() {
 
           {hasAiTelemetry && aiMetrics && (
             <Card className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <CardTitle>AI Usage, Latency &amp; Provider Telemetry</CardTitle>
-                  <p className="mt-0.5 text-xs orbit-text-secondary">
-                    Real-time LLM inference, vector RAG engine, latency, and estimated monthly
-                    spend.
-                  </p>
-                </div>
-                {aiMetrics.aiProvider && (
-                  <Badge
-                    tone={aiMetrics.aiProvider === 'local_deterministic' ? 'warning' : 'success'}
-                  >
-                    <Cpu className="mr-1 h-3 w-3" />
-                    LLM: {aiMetrics.aiProvider}
-                    {aiMetrics.embeddingProvider ? ` · RAG: ${aiMetrics.embeddingProvider}` : ''}
-                  </Badge>
-                )}
+              <div>
+                <CardTitle>AI Latency &amp; Estimated Cost</CardTitle>
+                <p className="mt-0.5 text-xs orbit-text-secondary">
+                  Real-time response latency and estimated monthly usage spend across workflows and
+                  assistant turns.
+                </p>
               </div>
 
-              <dl className="grid gap-4 sm:grid-cols-4">
-                <div className="orbit-subsurface rounded-xl p-3.5">
-                  <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider orbit-text-muted">
-                    <Bot className="h-3.5 w-3.5 orbit-accent" /> AI Requests Quota
-                  </dt>
-                  <dd className="mt-2 space-y-2 text-lg font-bold orbit-text-primary">
-                    <div>
-                      {aiMetrics.monthlyAiRequests} / {aiMetrics.monthlyAiLimit}
-                    </div>
-                    <ProgressBar
-                      value={aiMetrics.monthlyAiRequests}
-                      max={aiMetrics.monthlyAiLimit}
-                    />
-                  </dd>
-                </div>
-
+              <dl className="grid gap-4 sm:grid-cols-2">
                 <div className="orbit-subsurface rounded-xl p-3.5">
                   <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider orbit-text-muted">
                     <Activity className="h-3.5 w-3.5 orbit-accent" /> Average Latency
@@ -310,18 +286,6 @@ export function BillingPage() {
                   </dd>
                   <p className="mt-0.5 text-[11px] orbit-text-secondary">
                     Current billing cycle token estimate
-                  </p>
-                </div>
-
-                <div className="orbit-subsurface rounded-xl p-3.5">
-                  <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider orbit-text-muted">
-                    <Cpu className="h-3.5 w-3.5 orbit-accent" /> Active Engine
-                  </dt>
-                  <dd className="mt-2 text-sm font-semibold orbit-text-primary">
-                    {aiMetrics.aiProvider ?? 'gemini'}
-                  </dd>
-                  <p className="mt-0.5 text-[11px] orbit-text-secondary">
-                    Embeddings: {aiMetrics.embeddingProvider ?? 'gemini'}
                   </p>
                 </div>
               </dl>
@@ -363,8 +327,7 @@ export function BillingPage() {
               </p>
               <ul className="mt-3 space-y-2 text-sm orbit-text-secondary">
                 <li className="flex items-center gap-2">
-                  <Check className="orbit-accent h-4 w-4" /> High-volume Gemini RAG &amp; workflow
-                  runs
+                  <Check className="orbit-accent h-4 w-4" /> High-volume AI RAG &amp; workflow runs
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="orbit-accent h-4 w-4" /> Cross-platform Jira, Slack, Drive &amp;

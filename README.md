@@ -10,7 +10,7 @@ OrbitDesk is an integration-first **AI Business Workflow Intelligence Platform**
 
 ## Visual Showcase
 
-### Operations Dashboard — Apple Liquid Glass
+### Operations Dashboard
 
 ![OrbitDesk Operations Dashboard in Apple Liquid Glass](./docs/screenshots/01-dashboard-liquid-glass.png)
 
