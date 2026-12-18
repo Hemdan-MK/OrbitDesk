@@ -51,6 +51,11 @@ export class GoogleDriveClient {
     const base = this.resolveBase(auth.baseUrl);
     const endpoint = new URL('/drive/v3/files', base);
     endpoint.searchParams.set('pageSize', String(Math.max(1, Math.min(pageSize, 100))));
+    endpoint.searchParams.set(
+      'q',
+      "trashed = false and mimeType != 'application/vnd.google-apps.folder'",
+    );
+    endpoint.searchParams.set('fields', 'files(id,name,mimeType,webViewLink,modifiedTime)');
 
     const res = await this.fetchWithTimeout(endpoint.toString(), auth.accessToken);
     if (!res.ok) {
@@ -60,17 +65,39 @@ export class GoogleDriveClient {
     return Array.isArray(json.files) ? json.files : [];
   }
 
-  public async downloadTextContent(auth: GoogleDriveAuthConfig, fileId: string): Promise<string> {
+  public async downloadTextContent(
+    auth: GoogleDriveAuthConfig,
+    fileId: string,
+    mimeType?: string,
+  ): Promise<string> {
     const base = this.resolveBase(auth.baseUrl);
     const safeId = encodeURIComponent(fileId);
-    const endpoint = new URL(`/drive/v3/files/${safeId}`, base);
-    endpoint.searchParams.set('alt', 'media');
+    const endpoint =
+      mimeType === 'application/vnd.google-apps.document' ||
+      mimeType === 'application/vnd.google-apps.presentation'
+        ? new URL(`/drive/v3/files/${safeId}/export`, base)
+        : mimeType === 'application/vnd.google-apps.spreadsheet'
+          ? new URL(`/drive/v3/files/${safeId}/export`, base)
+          : new URL(`/drive/v3/files/${safeId}`, base);
+
+    if (
+      mimeType === 'application/vnd.google-apps.document' ||
+      mimeType === 'application/vnd.google-apps.presentation'
+    ) {
+      endpoint.searchParams.set('mimeType', 'text/plain');
+    } else if (mimeType === 'application/vnd.google-apps.spreadsheet') {
+      endpoint.searchParams.set('mimeType', 'text/csv');
+    } else {
+      endpoint.searchParams.set('alt', 'media');
+    }
 
     const res = await this.fetchWithTimeout(endpoint.toString(), auth.accessToken);
     if (!res.ok) {
       throw new Error(`Google Drive file download failed (${res.status})`);
     }
-    return res.text();
+    const text = await res.text();
+    const MAX_DRIVE_TEXT_CHARS = 200_000;
+    return text.length > MAX_DRIVE_TEXT_CHARS ? text.slice(0, MAX_DRIVE_TEXT_CHARS) : text;
   }
 
   private async fetchWithTimeout(url: string, token: string): Promise<Response> {

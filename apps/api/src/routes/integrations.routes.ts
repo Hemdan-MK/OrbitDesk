@@ -513,8 +513,12 @@ export function createIntegrationsRouter(deps: IntegrationsRouterDeps): Router {
         const channels = await slackClient.listChannels(authCfg);
         const items: NormalizedExternalItem[] = [];
         for (const ch of channels) {
-          const messages = await slackClient.getChannelHistory(authCfg, ch.id);
-          items.push(normalizeSlackChannel(ch, messages, req.auth!.organizationId));
+          try {
+            const messages = await slackClient.getChannelHistory(authCfg, ch.id);
+            items.push(normalizeSlackChannel(ch, messages, req.auth!.organizationId));
+          } catch {
+            // Skip channels without history permission or membership (e.g., not_in_channel)
+          }
         }
 
         const stats = await upsertNormalizedItems(deps.pool, {
@@ -654,7 +658,25 @@ export function createIntegrationsRouter(deps: IntegrationsRouterDeps): Router {
         const storageKeys = new Map<string, string>();
 
         for (const file of files) {
-          const textContent = await driveClient.downloadTextContent(authCfg, file.id);
+          if (file.mimeType === 'application/vnd.google-apps.folder') {
+            continue;
+          }
+          const isExportableOrText =
+            file.mimeType === 'application/vnd.google-apps.document' ||
+            file.mimeType === 'application/vnd.google-apps.spreadsheet' ||
+            file.mimeType === 'application/vnd.google-apps.presentation' ||
+            file.mimeType.startsWith('text/') ||
+            file.mimeType === 'application/json';
+          let textContent: string;
+          if (!isExportableOrText) {
+            textContent = `Drive file metadata: ${file.name} (${file.mimeType})`;
+          } else {
+            try {
+              textContent = await driveClient.downloadTextContent(authCfg, file.id, file.mimeType);
+            } catch {
+              textContent = `Drive file: ${file.name} (${file.mimeType})`;
+            }
+          }
           const normalized = normalizeDriveFile(file, textContent, req.auth!.organizationId);
           items.push(normalized);
 

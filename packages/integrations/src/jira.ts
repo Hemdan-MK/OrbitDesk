@@ -211,17 +211,35 @@ export class JiraClient {
     maxResults = 25,
   ): Promise<JiraRawIssue[]> {
     const base = assertSafeExternalUrl(auth.baseUrl, this.ssrfOptions);
-    const endpoint = new URL('/rest/api/3/search', base);
-    endpoint.searchParams.set('jql', jql);
-    endpoint.searchParams.set('maxResults', String(Math.max(1, Math.min(maxResults, 100))));
+    const boundedMax = String(Math.max(1, Math.min(maxResults, 100)));
+    const fields = 'summary,description,status,priority,assignee,labels,security,updated,comment';
 
-    const response = await this.fetchWithTimeout(endpoint.toString(), {
+    // Jira Cloud deprecated /rest/api/3/search in favor of /rest/api/3/search/jql; fall back on 404/405 for older instances/mocks.
+    const jqlEndpoint = new URL('/rest/api/3/search/jql', base);
+    jqlEndpoint.searchParams.set('jql', jql);
+    jqlEndpoint.searchParams.set('maxResults', boundedMax);
+    jqlEndpoint.searchParams.set('fields', fields);
+
+    let response = await this.fetchWithTimeout(jqlEndpoint.toString(), {
       method: 'GET',
       headers: {
         authorization: buildAuthHeader(auth),
         accept: 'application/json',
       },
     });
+
+    if (response.status === 404 || response.status === 405) {
+      const legacyEndpoint = new URL('/rest/api/3/search', base);
+      legacyEndpoint.searchParams.set('jql', jql);
+      legacyEndpoint.searchParams.set('maxResults', boundedMax);
+      response = await this.fetchWithTimeout(legacyEndpoint.toString(), {
+        method: 'GET',
+        headers: {
+          authorization: buildAuthHeader(auth),
+          accept: 'application/json',
+        },
+      });
+    }
 
     if (!response.ok) {
       throw new Error(`Jira issue search failed (${response.status})`);
