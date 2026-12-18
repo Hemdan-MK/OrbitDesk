@@ -59,7 +59,9 @@ const ApiConfigSchema = BaseConfigSchema.extend({
   GOOGLE_DRIVE_CLIENT_SECRET: z.string().optional(),
   LLM_PROVIDER: z.string().default('local_deterministic'),
   LLM_API_KEY: z.string().optional(),
+  GEMINI_API_KEY: z.string().optional(),
   LLM_MODEL: z.string().optional(),
+  EMBEDDING_PROVIDER: z.string().optional(),
   EMBEDDING_MODEL: z.string().optional(),
   PAYMENT_PROVIDER: z.string().default('stripe_test'),
   PAYMENT_API_KEY: z.string().optional(),
@@ -95,7 +97,10 @@ const WorkerConfigSchema = BaseConfigSchema.extend({
   ENCRYPTION_MASTER_KEY: z.string().optional(),
   LLM_PROVIDER: z.string().default('local_deterministic'),
   LLM_API_KEY: z.string().optional(),
+  GEMINI_API_KEY: z.string().optional(),
   LLM_MODEL: z.string().optional(),
+  EMBEDDING_PROVIDER: z.string().optional(),
+  EMBEDDING_MODEL: z.string().optional(),
 });
 
 export type ApiConfig = z.infer<typeof ApiConfigSchema>;

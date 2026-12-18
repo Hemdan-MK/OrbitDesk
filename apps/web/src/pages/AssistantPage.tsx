@@ -1,7 +1,18 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import type { IntegrationProvider } from '@orbitdesk/contracts';
+import { EvidenceReportCard } from '../components/EvidenceReportCard';
+import { ConversationSidebar } from '../components/assistant/ConversationSidebar';
+import { AlertBanner, Badge, Button, Card, PageHeader } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
-import { askAssistant, type AssistantReply } from '../lib/api';
+import {
+  createConversation,
+  fetchConversationDetail,
+  fetchConversations,
+  fetchDashboardOverview,
+  sendConversationMessage,
+  type AssistantReply,
+} from '../lib/api';
 
 const PROVIDERS: Array<{ id: IntegrationProvider; label: string }> = [
   { id: 'jira', label: 'Jira' },
@@ -10,13 +21,39 @@ const PROVIDERS: Array<{ id: IntegrationProvider; label: string }> = [
   { id: 'github', label: 'GitHub' },
 ];
 
+const STARTER_PROMPTS = [
+  'Why are payment webhook timeouts happening?',
+  'Summarize recent Jira issues and GitHub pull requests',
+  'What operational runbooks exist in Google Drive?',
+];
+
 export function AssistantPage() {
   const { apiBaseUrl, session } = useAuth();
+  const queryClient = useQueryClient();
   const [question, setQuestion] = useState('');
   const [selectedProviders, setSelectedProviders] = useState<IntegrationProvider[]>([]);
-  const [replies, setReplies] = useState<AssistantReply[]>([]);
+  const [activeConvId, setActiveConvId] = useState<string | null>(null);
+  const [repliesByConv, setRepliesByConv] = useState<Record<string, AssistantReply[]>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const conversationsQuery = useQuery({
+    queryKey: ['conversations', session?.activeOrganization.id],
+    queryFn: () => fetchConversations(apiBaseUrl, session!.token),
+    enabled: Boolean(session),
+  });
+
+  const overviewQuery = useQuery({
+    queryKey: ['dashboard-overview', session?.activeOrganization.id],
+    queryFn: () => fetchDashboardOverview(apiBaseUrl, session!.token),
+    enabled: Boolean(session),
+  });
+
+  const threadDetailQuery = useQuery({
+    queryKey: ['conversation-detail', activeConvId],
+    queryFn: () => fetchConversationDetail(apiBaseUrl, session!.token, activeConvId!),
+    enabled: Boolean(session && activeConvId),
+  });
 
   function toggleProvider(provider: IntegrationProvider) {
     setSelectedProviders((prev) =>
@@ -29,15 +66,33 @@ export function AssistantPage() {
     if (!session || !question.trim()) return;
     setBusy(true);
     setError(null);
+    const trimmed = question.trim();
     try {
-      const reply = await askAssistant(
+      let convId = activeConvId;
+      if (!convId) {
+        const created = await createConversation(apiBaseUrl, session.token, trimmed.slice(0, 60));
+        convId = created.conversation.id;
+        setActiveConvId(convId);
+      }
+
+      const reply = await sendConversationMessage(
         apiBaseUrl,
         session.token,
-        question.trim(),
+        convId,
+        trimmed,
         selectedProviders.length > 0 ? selectedProviders : undefined,
       );
-      setReplies((prev) => [reply, ...prev]);
+
+      setRepliesByConv((prev) => ({
+        ...prev,
+        [convId!]: [reply, ...(prev[convId!] ?? [])],
+      }));
       setQuestion('');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['conversations'] }),
+        queryClient.invalidateQueries({ queryKey: ['conversation-detail', convId] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] }),
+      ]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Assistant request failed');
     } finally {
@@ -45,146 +100,130 @@ export function AssistantPage() {
     }
   }
 
+  const aiBackend = overviewQuery.data?.aiMetrics.aiProvider;
+  const ragBackend = overviewQuery.data?.aiMetrics.embeddingProvider;
+  const currentReplies = activeConvId ? (repliesByConv[activeConvId] ?? []) : [];
+  const persistedMessages = threadDetailQuery.data?.messages ?? [];
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-slate-900">AI Workflow Assistant</h1>
-        <p className="text-sm text-slate-600">
-          Evidence-backed Q&amp;A across authorized Jira, Slack, Google Drive, and GitHub context.
-        </p>
-      </div>
+      <PageHeader
+        title="AI Workflow Assistant"
+        description="Evidence-backed Q&A across authorized Jira, Slack, Google Drive, and GitHub context."
+        actions={
+          aiBackend && (
+            <Badge tone={aiBackend === 'local_deterministic' ? 'warning' : 'success'}>
+              LLM: {aiBackend} · RAG: {ragBackend ?? aiBackend}
+            </Badge>
+          )
+        }
+      />
 
-      <form
-        onSubmit={(e) => void handleSubmit(e)}
-        className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
-      >
-        <div className="flex flex-wrap gap-3">
-          {PROVIDERS.map((p) => (
-            <label
-              key={p.id}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700"
-            >
-              <input
-                type="checkbox"
-                checked={selectedProviders.includes(p.id)}
-                onChange={() => toggleProvider(p.id)}
-              />
-              {p.label}
-            </label>
-          ))}
-        </div>
+      <div className="grid gap-6 lg:grid-cols-4">
+        <ConversationSidebar
+          conversations={conversationsQuery.data?.conversations ?? []}
+          activeId={activeConvId}
+          onSelect={(id) => {
+            setActiveConvId(id);
+            setError(null);
+          }}
+          onNewChat={() => {
+            setActiveConvId(null);
+            setError(null);
+          }}
+        />
 
-        <div className="flex flex-wrap gap-2">
-          <input
-            type="text"
-            required
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            placeholder="Find unresolved high-priority payment issues from Jira and check Slack/Drive context…"
-            className="min-w-[260px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-          <button
-            type="submit"
-            disabled={busy}
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-          >
-            {busy ? 'Analyzing…' : 'Ask OrbitDesk'}
-          </button>
-        </div>
-
-        {error && (
-          <div
-            className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
-            role="alert"
-          >
-            {error}
-          </div>
-        )}
-      </form>
-
-      <div className="space-y-4">
-        {replies.map((r) => (
-          <article
-            key={r.id}
-            className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-medium text-slate-500">
-                Model: {r.model} {r.latencyMs !== undefined ? `· ${r.latencyMs} ms` : ''}
-              </span>
-              {r.abstained && (
-                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                  Abstained: insufficient evidence
-                </span>
-              )}
-            </div>
-
-            <p className="whitespace-pre-line text-sm text-slate-800">{r.content}</p>
-
-            {r.verifiedFacts.length > 0 && (
-              <div>
-                <h3 className="text-xs font-semibold uppercase text-emerald-700">Verified Facts</h3>
-                <ul className="mt-1 list-disc pl-5 text-sm text-slate-700">
-                  {r.verifiedFacts.map((f, idx) => (
-                    <li key={idx}>
-                      {f.statement}{' '}
-                      <span className="font-mono text-xs">[{f.sourceRefs.join(', ')}]</span>
-                    </li>
+        <div className="space-y-4 lg:col-span-3">
+          <Card>
+            <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap gap-3">
+                  {PROVIDERS.map((p) => (
+                    <label
+                      key={p.id}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedProviders.includes(p.id)}
+                        onChange={() => toggleProvider(p.id)}
+                      />
+                      {p.label}
+                    </label>
                   ))}
-                </ul>
+                </div>
               </div>
-            )}
 
-            {r.inferences.length > 0 && (
-              <div>
-                <h3 className="text-xs font-semibold uppercase text-indigo-700">Inferences</h3>
-                <ul className="mt-1 list-disc pl-5 text-sm text-slate-700">
-                  {r.inferences.map((inf, idx) => (
-                    <li key={idx}>{inf}</li>
-                  ))}
-                </ul>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="text"
+                  required
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  placeholder="Find unresolved high-priority payment issues from Jira and check Slack/Drive context…"
+                  className="min-w-[260px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                <Button type="submit" disabled={busy}>
+                  {busy ? 'Analyzing…' : 'Ask OrbitDesk'}
+                </Button>
               </div>
-            )}
 
-            {r.recommendations.length > 0 && (
-              <div>
-                <h3 className="text-xs font-semibold uppercase text-slate-700">Recommendations</h3>
-                <ul className="mt-1 list-disc pl-5 text-sm text-slate-700">
-                  {r.recommendations.map((rec, idx) => (
-                    <li key={idx}>{rec}</li>
-                  ))}
-                </ul>
+              <div className="flex flex-wrap gap-1.5">
+                {STARTER_PROMPTS.map((sample) => (
+                  <button
+                    key={sample}
+                    type="button"
+                    onClick={() => setQuestion(sample)}
+                    className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-100"
+                  >
+                    {sample}
+                  </button>
+                ))}
               </div>
-            )}
 
-            {r.unknowns.length > 0 && (
-              <div>
-                <h3 className="text-xs font-semibold uppercase text-amber-700">Unknowns / Gaps</h3>
-                <ul className="mt-1 list-disc pl-5 text-sm text-slate-600">
-                  {r.unknowns.map((u, idx) => (
-                    <li key={idx}>{u}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
+              {error && <AlertBanner tone="error">{error}</AlertBanner>}
+            </form>
+          </Card>
 
-            {r.citations.length > 0 && (
-              <div className="border-t border-slate-100 pt-3">
-                <h3 className="text-xs font-semibold uppercase text-slate-500">Source Citations</h3>
-                <ul className="mt-1.5 space-y-1 text-xs text-slate-600">
-                  {r.citations.map((cit) => (
-                    <li key={cit.sourceRef}>
-                      <span className="font-semibold text-slate-800">
-                        [{cit.provider}] {cit.sourceRef}
+          <div className="space-y-4">
+            {currentReplies.map((r) => (
+              <Card key={r.id} as="article" className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-slate-500">
+                    Model: {r.model} {r.latencyMs !== undefined ? `· ${r.latencyMs} ms` : ''}
+                  </span>
+                  {r.abstained && <Badge tone="warning">Abstained: insufficient evidence</Badge>}
+                </div>
+
+                <EvidenceReportCard
+                  answer={r.content}
+                  verifiedFacts={r.verifiedFacts}
+                  inferences={r.inferences}
+                  recommendations={r.recommendations}
+                  unknowns={r.unknowns}
+                  citations={r.citations}
+                />
+              </Card>
+            ))}
+
+            {currentReplies.length === 0 &&
+              persistedMessages
+                .filter((m) => m.role === 'assistant')
+                .map((m) => (
+                  <Card key={m.id} as="article" className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-slate-500">
+                        Model: {m.model ?? 'orbitdesk'} · {m.createdAt}
                       </span>
-                      : {cit.excerpt}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </article>
-        ))}
+                      {m.abstained && (
+                        <Badge tone="warning">Abstained: insufficient evidence</Badge>
+                      )}
+                    </div>
+                    <EvidenceReportCard answer={m.content} citations={m.citations} />
+                  </Card>
+                ))}
+          </div>
+        </div>
       </div>
     </div>
   );

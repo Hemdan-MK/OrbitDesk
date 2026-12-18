@@ -6,6 +6,7 @@ import type { Queue } from 'bullmq';
 import type { Pool } from 'pg';
 import {
   DeterministicLocalLlmProvider,
+  GeminiLlmProvider,
   OpenAICompatibleLlmProvider,
   type JiraTriageJobPayload,
   type LlmProvider,
@@ -19,7 +20,7 @@ import {
   type ReadinessResponse,
 } from '@orbitdesk/contracts';
 import {
-  DeterministicLocalEmbeddingProvider,
+  resolveEmbeddingProvider,
   type EmbeddingProvider,
   type ObjectStorageClient,
 } from '@orbitdesk/integrations';
@@ -58,7 +59,15 @@ const DEFAULT_DEV_MASTER_KEY = 'orbitdesk-dev-only-encryption-master-key-do-not-
 const DEFAULT_DEV_WEBHOOK_SECRET = 'whsec_orbitdesk_local_dev_only';
 
 function resolveLlmProvider(config: CreateAppOptions['config']): LlmProvider {
-  if (config.LLM_PROVIDER === 'openai' && config.LLM_API_KEY) {
+  const target = config.LLM_PROVIDER?.trim().toLowerCase();
+  const geminiKey = config.GEMINI_API_KEY || config.LLM_API_KEY;
+  if (target === 'gemini' && geminiKey) {
+    return new GeminiLlmProvider({
+      apiKey: geminiKey,
+      model: config.LLM_MODEL,
+    });
+  }
+  if (target === 'openai' && config.LLM_API_KEY) {
     return new OpenAICompatibleLlmProvider({
       apiKey: config.LLM_API_KEY,
       model: config.LLM_MODEL,
@@ -81,7 +90,7 @@ export function createApp(options: CreateAppOptions): Express {
     options.paymentWebhookSecret ??
     options.config.PAYMENT_WEBHOOK_SECRET ??
     DEFAULT_DEV_WEBHOOK_SECRET;
-  const embeddingProvider = options.embeddingProvider ?? new DeterministicLocalEmbeddingProvider();
+  const embeddingProvider = options.embeddingProvider ?? resolveEmbeddingProvider(options.config);
   const llmProvider = options.llmProvider ?? resolveLlmProvider(options.config);
 
   app.disable('x-powered-by');
@@ -234,7 +243,12 @@ export function createApp(options: CreateAppOptions): Express {
         webhookSecret: paymentWebhookSecret,
       }),
     );
-    v1Router.use(createMetricsRouter(options.pool));
+    v1Router.use(
+      createMetricsRouter(options.pool, {
+        aiProvider: llmProvider.name,
+        embeddingProvider: embeddingProvider.name,
+      }),
+    );
   }
 
   app.use('/api/v1', v1Router);

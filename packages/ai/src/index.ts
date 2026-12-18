@@ -6,11 +6,13 @@ export {
 export { McpServerDispatcher, type McpJsonRpcResponse } from './mcp/server.js';
 export {
   DeterministicLocalLlmProvider,
+  GeminiLlmProvider,
   OpenAICompatibleLlmProvider,
   ProposedActionSchema,
   StructuredAnalysisSchema,
   VerifiedFactSchema,
   estimateModelCostUsd,
+  type GeminiInteractionsClientLike,
   type LlmGenerateParams,
   type LlmGenerateResult,
   type LlmProvider,

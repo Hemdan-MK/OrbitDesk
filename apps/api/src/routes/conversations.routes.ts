@@ -208,7 +208,9 @@ export function createConversationsRouter(deps: ConversationsRouterDeps): Router
           role: auth.role,
         });
 
-        const [queryEmbedding] = await deps.embeddingProvider.embed([input.content]);
+        const [queryEmbedding] = await deps.embeddingProvider.embed([input.content], {
+          taskType: 'RETRIEVAL_QUERY',
+        });
         const passages = await retrieveAuthorizedContext(deps.pool, {
           organizationId: auth.organizationId,
           userPrincipals: principals,

@@ -93,7 +93,10 @@ export async function upsertNormalizedItems(
   }));
 
   const allTexts = chunkPlans.flatMap((plan) => plan.chunks.map((chunk) => chunk.content));
-  const embeddings = allTexts.length > 0 ? await params.embeddingProvider.embed(allTexts) : [];
+  const embeddings =
+    allTexts.length > 0
+      ? await params.embeddingProvider.embed(allTexts, { taskType: 'RETRIEVAL_DOCUMENT' })
+      : [];
 
   const client = await pool.connect();
   let embeddingCursor = 0;

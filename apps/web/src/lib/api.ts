@@ -174,6 +174,8 @@ export interface DashboardOverview {
     monthlyAiRequests: number;
     monthlyAiLimit: number;
     planCode: string;
+    aiProvider?: string;
+    embeddingProvider?: string;
   };
   recentWorkflows: Array<{
     id: string;
@@ -551,20 +553,54 @@ export function rejectToolExecution(baseUrl: string, token: string, executionId:
   });
 }
 
-export async function askAssistant(
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ConversationMessageItem {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  citations: Citation[];
+  abstained: boolean;
+  model: string | null;
+  createdAt: string;
+}
+
+export function fetchConversations(baseUrl: string, token: string) {
+  return apiRequest<{ conversations: ConversationSummary[] }>(baseUrl, '/api/v1/conversations', {
+    token,
+  });
+}
+
+export function fetchConversationDetail(baseUrl: string, token: string, conversationId: string) {
+  return apiRequest<{
+    conversation: { id: string; title: string; createdAt: string };
+    messages: ConversationMessageItem[];
+  }>(baseUrl, `/api/v1/conversations/${conversationId}`, { token });
+}
+
+export function createConversation(baseUrl: string, token: string, title: string) {
+  return apiRequest<{ conversation: ConversationSummary }>(baseUrl, '/api/v1/conversations', {
+    method: 'POST',
+    token,
+    body: { title },
+  });
+}
+
+export async function sendConversationMessage(
   baseUrl: string,
   token: string,
+  conversationId: string,
   question: string,
   providers?: IntegrationProvider[],
 ): Promise<AssistantReply> {
-  const conv = await apiRequest<{ conversation: { id: string } }>(
-    baseUrl,
-    '/api/v1/conversations',
-    { method: 'POST', token, body: { title: question.slice(0, 60) } },
-  );
   const res = await apiRequest<{ message: AssistantReply }>(
     baseUrl,
-    `/api/v1/conversations/${conv.conversation.id}/messages`,
+    `/api/v1/conversations/${conversationId}/messages`,
     {
       method: 'POST',
       token,
@@ -572,6 +608,16 @@ export async function askAssistant(
     },
   );
   return res.message;
+}
+
+export async function askAssistant(
+  baseUrl: string,
+  token: string,
+  question: string,
+  providers?: IntegrationProvider[],
+): Promise<AssistantReply> {
+  const conv = await createConversation(baseUrl, token, question.slice(0, 60));
+  return sendConversationMessage(baseUrl, token, conv.conversation.id, question, providers);
 }
 
 export function fetchBillingSnapshot(baseUrl: string, token: string) {

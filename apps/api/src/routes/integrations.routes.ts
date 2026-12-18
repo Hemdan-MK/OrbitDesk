@@ -813,7 +813,9 @@ export function createIntegrationsRouter(deps: IntegrationsRouterDeps): Router {
           role: auth.role,
         });
 
-        const [queryEmbedding] = await deps.embeddingProvider.embed([input.query]);
+        const [queryEmbedding] = await deps.embeddingProvider.embed([input.query], {
+          taskType: 'RETRIEVAL_QUERY',
+        });
         const passages = await retrieveAuthorizedContext(deps.pool, {
           organizationId: auth.organizationId,
           userPrincipals: principals,

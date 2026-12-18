@@ -1,8 +1,14 @@
+import { GoogleGenAI } from '@google/genai';
+
 export const EMBEDDING_DIMENSIONS = 256;
+
+export interface EmbedOptions {
+  taskType?: 'RETRIEVAL_DOCUMENT' | 'RETRIEVAL_QUERY';
+}
 
 export interface EmbeddingProvider {
   readonly name: string;
-  embed(texts: string[]): Promise<number[][]>;
+  embed(texts: string[], options?: EmbedOptions): Promise<number[][]>;
 }
 
 function fnv1aHash(token: string, seed = 2166136261): number {
@@ -34,7 +40,7 @@ function normalizeVector(vec: number[]): number[] {
 export class DeterministicLocalEmbeddingProvider implements EmbeddingProvider {
   public readonly name = 'local_deterministic';
 
-  public async embed(texts: string[]): Promise<number[][]> {
+  public async embed(texts: string[], _options?: EmbedOptions): Promise<number[][]> {
     return texts.map((text) => {
       const vec = new Array<number>(EMBEDDING_DIMENSIONS).fill(0);
       const tokens = text
@@ -61,6 +67,63 @@ export class DeterministicLocalEmbeddingProvider implements EmbeddingProvider {
   }
 }
 
+export interface GeminiEmbeddingClientLike {
+  models: {
+    embedContent: (params: {
+      model: string;
+      contents: string[];
+      config?: {
+        outputDimensionality?: number;
+        taskType?: string;
+      };
+    }) => Promise<{
+      embeddings?: Array<{ values?: number[] }>;
+    }>;
+  };
+}
+
+/**
+ * Official Google Gemini embeddings provider (`gemini-embedding-001` with 256-dim MRL truncation).
+ */
+export class GeminiEmbeddingProvider implements EmbeddingProvider {
+  public readonly name = 'gemini';
+  private readonly client: GeminiEmbeddingClientLike;
+  private readonly model: string;
+
+  constructor(options: { apiKey: string; model?: string; client?: GeminiEmbeddingClientLike }) {
+    this.model =
+      options.model && options.model.trim().length > 0 ? options.model : 'gemini-embedding-001';
+    this.client = options.client ?? new GoogleGenAI({ apiKey: options.apiKey });
+  }
+
+  public async embed(texts: string[], options?: EmbedOptions): Promise<number[][]> {
+    if (texts.length === 0) {
+      return [];
+    }
+
+    const response = await this.client.models.embedContent({
+      model: this.model,
+      contents: texts,
+      config: {
+        outputDimensionality: EMBEDDING_DIMENSIONS,
+        taskType: options?.taskType ?? 'RETRIEVAL_DOCUMENT',
+      },
+    });
+
+    if (!Array.isArray(response.embeddings) || response.embeddings.length === 0) {
+      throw new Error('Gemini embedding provider returned empty embeddings');
+    }
+
+    return response.embeddings.map((entry) => {
+      const values = Array.isArray(entry.values) ? entry.values : [];
+      if (values.length === 0) {
+        throw new Error('Gemini embedding entry missing values');
+      }
+      return normalizeVector(values.slice(0, EMBEDDING_DIMENSIONS));
+    });
+  }
+}
+
 /**
  * Real OpenAI-compatible embeddings provider using standard /v1/embeddings endpoint.
  */
@@ -76,7 +139,7 @@ export class OpenAIEmbeddingProvider implements EmbeddingProvider {
     },
   ) {}
 
-  public async embed(texts: string[]): Promise<number[][]> {
+  public async embed(texts: string[], _options?: EmbedOptions): Promise<number[][]> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.options.timeoutMs ?? 15000);
     const baseUrl = (this.options.baseUrl ?? 'https://api.openai.com/v1').replace(/\/+$/, '');
@@ -113,6 +176,48 @@ export class OpenAIEmbeddingProvider implements EmbeddingProvider {
       clearTimeout(timer);
     }
   }
+}
+
+export interface ResolveEmbeddingProviderConfig {
+  EMBEDDING_PROVIDER?: string;
+  EMBEDDING_MODEL?: string;
+  LLM_PROVIDER?: string;
+  LLM_API_KEY?: string;
+  GEMINI_API_KEY?: string;
+}
+
+/**
+ * Resolves the active EmbeddingProvider from environment configuration.
+ * Prefers Gemini (`gemini-embedding-001`) or OpenAI when keys are present; defaults to local deterministic embeddings.
+ */
+export function resolveEmbeddingProvider(
+  config: ResolveEmbeddingProviderConfig,
+): EmbeddingProvider {
+  const explicitProvider = config.EMBEDDING_PROVIDER?.trim().toLowerCase();
+  const llmProvider = config.LLM_PROVIDER?.trim().toLowerCase();
+  const target =
+    explicitProvider && explicitProvider.length > 0
+      ? explicitProvider
+      : llmProvider === 'gemini' || llmProvider === 'openai'
+        ? llmProvider
+        : 'local_deterministic';
+
+  const geminiKey = config.GEMINI_API_KEY || config.LLM_API_KEY;
+  if (target === 'gemini' && geminiKey) {
+    return new GeminiEmbeddingProvider({
+      apiKey: geminiKey,
+      model: config.EMBEDDING_MODEL,
+    });
+  }
+
+  if (target === 'openai' && config.LLM_API_KEY) {
+    return new OpenAIEmbeddingProvider({
+      apiKey: config.LLM_API_KEY,
+      model: config.EMBEDDING_MODEL || undefined,
+    });
+  }
+
+  return new DeterministicLocalEmbeddingProvider();
 }
 
 /**

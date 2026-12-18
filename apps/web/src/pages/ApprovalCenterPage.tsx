@@ -1,5 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import {
+  AlertBanner,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  PageHeader,
+  statusToBadgeTone,
+} from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import {
   confirmToolExecution,
@@ -49,48 +58,23 @@ export function ApprovalCenterPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-slate-900">Approval Center</h1>
-        <p className="text-sm text-slate-600">
-          Review proposed external write actions, inspect exact payloads, and approve or reject
-          before any third-party mutation executes.
-        </p>
-      </div>
+      <PageHeader
+        title="Approval Center"
+        description="Review proposed external write actions, inspect exact payloads, and approve or reject before any third-party mutation executes."
+      />
 
-      {error && (
-        <div
-          className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
-          role="alert"
-        >
-          {error}
-        </div>
-      )}
+      {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
       {executions.length === 0 ? (
-        <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">
-          No tool executions recorded yet.
-        </p>
+        <EmptyState message="No tool executions recorded yet." />
       ) : (
-        <ul className="space-y-3">
+        <div className="space-y-3">
           {executions.map((exec) => (
-            <li
-              key={exec.id}
-              className="space-y-2 rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
-            >
+            <Card key={exec.id} as="article" className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span className="text-base font-semibold text-slate-900">{exec.toolName}</span>{' '}
-                  <span
-                    className={`ml-2 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                      exec.status === 'succeeded'
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : exec.status === 'pending_approval'
-                          ? 'bg-amber-100 text-amber-800'
-                          : 'bg-slate-100 text-slate-700'
-                    }`}
-                  >
-                    {exec.status}
-                  </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-base font-semibold text-slate-900">{exec.toolName}</span>
+                  <Badge tone={statusToBadgeTone(exec.status)}>{exec.status}</Badge>
                 </div>
                 <span className="text-xs text-slate-500">Expires: {exec.expiresAt}</span>
               </div>
@@ -107,27 +91,26 @@ export function ApprovalCenterPage() {
 
               {exec.status === 'pending_approval' && (
                 <div className="flex gap-2 pt-1">
-                  <button
-                    type="button"
+                  <Button
+                    size="sm"
                     disabled={busyId === exec.id}
                     onClick={() => void handleDecision(exec.id, exec.workflowRunId, true)}
-                    className="rounded-lg bg-indigo-600 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
                   >
                     Approve &amp; Execute
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     disabled={busyId === exec.id}
                     onClick={() => void handleDecision(exec.id, exec.workflowRunId, false)}
-                    className="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                   >
                     Reject
-                  </button>
+                  </Button>
                 </div>
               )}
-            </li>
+            </Card>
           ))}
-        </ul>
+        </div>
       )}
     </div>
   );

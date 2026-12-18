@@ -2,9 +2,14 @@ export { chunkText, type ChunkOptions, type TextChunk } from './chunking.js';
 export {
   DeterministicLocalEmbeddingProvider,
   EMBEDDING_DIMENSIONS,
+  GeminiEmbeddingProvider,
   OpenAIEmbeddingProvider,
   formatPgVector,
+  resolveEmbeddingProvider,
+  type EmbedOptions,
   type EmbeddingProvider,
+  type GeminiEmbeddingClientLike,
+  type ResolveEmbeddingProviderConfig,
 } from './embeddings.js';
 export {
   GitHubClient,

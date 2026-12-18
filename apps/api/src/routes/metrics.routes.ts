@@ -7,7 +7,10 @@ import {
   getMonthlyUsageSummary,
 } from '../services/billing.service.js';
 
-export function createMetricsRouter(pool: Pool): Router {
+export function createMetricsRouter(
+  pool: Pool,
+  providerMeta?: { aiProvider?: string; embeddingProvider?: string },
+): Router {
   const router = Router();
   const requireAuth = createAuthMiddleware(pool);
 
@@ -112,6 +115,10 @@ export function createMetricsRouter(pool: Pool): Router {
                 monthlyAiRequests: usage.aiRequests,
                 monthlyAiLimit: subscription.limits.aiRequestsPerMonth,
                 planCode: subscription.planCode,
+                ...(providerMeta?.aiProvider ? { aiProvider: providerMeta.aiProvider } : {}),
+                ...(providerMeta?.embeddingProvider
+                  ? { embeddingProvider: providerMeta.embeddingProvider }
+                  : {}),
               },
               recentWorkflows: recentWfRes.rows.map((w) => ({
                 id: w.id,

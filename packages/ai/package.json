@@ -16,6 +16,7 @@
     "eval": "node dist/eval/cli.js"
   },
   "dependencies": {
+    "@google/genai": "^3.11.1",
     "@orbitdesk/auth": "*",
     "@orbitdesk/contracts": "*",
     "@orbitdesk/database": "*",

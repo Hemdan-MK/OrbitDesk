@@ -4,6 +4,7 @@ import { Worker, type ConnectionOptions } from 'bullmq';
 import type { Pool } from 'pg';
 import {
   DeterministicLocalLlmProvider,
+  GeminiLlmProvider,
   OpenAICompatibleLlmProvider,
   WORKFLOW_QUEUE_NAME,
   executeJiraTriageWorkflow,
@@ -209,9 +210,17 @@ export async function createWorkerRuntime(options: WorkerRuntimeOptions): Promis
 }
 
 export function resolveWorkerLlmProvider(
-  config: Pick<WorkerConfig, 'LLM_PROVIDER' | 'LLM_API_KEY' | 'LLM_MODEL'>,
+  config: Pick<WorkerConfig, 'LLM_PROVIDER' | 'LLM_API_KEY' | 'GEMINI_API_KEY' | 'LLM_MODEL'>,
 ): LlmProvider {
-  if (config.LLM_PROVIDER === 'openai' && config.LLM_API_KEY) {
+  const target = config.LLM_PROVIDER?.trim().toLowerCase();
+  const geminiKey = config.GEMINI_API_KEY || config.LLM_API_KEY;
+  if (target === 'gemini' && geminiKey) {
+    return new GeminiLlmProvider({
+      apiKey: geminiKey,
+      model: config.LLM_MODEL,
+    });
+  }
+  if (target === 'openai' && config.LLM_API_KEY) {
     return new OpenAICompatibleLlmProvider({
       apiKey: config.LLM_API_KEY,
       model: config.LLM_MODEL,

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { RetrievedPassage } from '@orbitdesk/integrations';
 import {
   DeterministicLocalLlmProvider,
+  GeminiLlmProvider,
   OpenAICompatibleLlmProvider,
   analyzeAndRespond,
   detectPromptInjection,
@@ -121,5 +122,54 @@ describe('@orbitdesk/ai', () => {
     } finally {
       fetchSpy.mockRestore();
     }
+  });
+
+  it('parses structured Gemini Interactions output and forwards tokens/model', async () => {
+    const provider = new GeminiLlmProvider({
+      apiKey: 'fake-gemini-key',
+      client: {
+        interactions: {
+          create: async (params) => {
+            expect(params.model).toBe('gemini-4-hydrogen');
+            expect(params.store).toBe(false);
+            return {
+              output_text: JSON.stringify({
+                answer: 'Checkout webhook timeout confirmed in OPS-101.',
+                recurringThemes: [{ theme: 'Webhook Timeouts', count: 1, sourceRefs: ['OPS-101'] }],
+                verifiedFacts: [
+                  { statement: 'OPS-101 fails after 5s on EU load.', sourceRefs: ['OPS-101'] },
+                ],
+                inferences: ['Upstream webhook handler saturates workers.'],
+                recommendations: ['Increase timeout budget and add DLQ retries.'],
+                unknowns: ['Slack thread confirmation missing.'],
+                citations: [
+                  {
+                    sourceRef: 'OPS-101',
+                    provider: 'jira',
+                    title: 'Checkout webhook timeout under EU load',
+                    excerpt: 'Payment webhook handler times out after 5s',
+                  },
+                ],
+                proposedActions: [],
+                abstained: false,
+              }),
+              usage: { total_input_tokens: 210, total_output_tokens: 88 },
+            };
+          },
+        },
+      },
+    });
+
+    const out = await analyzeAndRespond({
+      question: 'Why are checkouts timing out?',
+      passages: [SAMPLE_PASSAGE],
+      provider,
+    });
+
+    expect(out.abstained).toBe(false);
+    expect(out.model).toBe('gemini-4-hydrogen');
+    expect(out.verifiedFacts[0]?.sourceRefs).toEqual(['OPS-101']);
+    expect(out.tokenInput).toBe(210);
+    expect(out.tokenOutput).toBe(88);
   });
 });

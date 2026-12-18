@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   DeterministicLocalEmbeddingProvider,
+  EMBEDDING_DIMENSIONS,
+  GeminiEmbeddingProvider,
   assertSafeExternalUrl,
   chunkText,
   createPkcePair,
   formatPgVector,
+  normalizeGitHubPullRequest,
+  normalizeGitHubRepository,
   normalizeJiraIssue,
+  resolveEmbeddingProvider,
 } from './index.js';
 
 describe('@orbitdesk/integrations', () => {
@@ -71,8 +76,6 @@ describe('@orbitdesk/integrations', () => {
   });
 });
 
-import { normalizeGitHubPullRequest, normalizeGitHubRepository } from './index.js';
-
 describe('@orbitdesk/integrations GitHub normalizers', () => {
   it('normalizes private GitHub repo and pull request with restricted ACLs', () => {
     const repo = {
@@ -101,5 +104,59 @@ describe('@orbitdesk/integrations GitHub normalizers', () => {
     const normPr = normalizeGitHubPullRequest(repo, pr, 'org-1');
     expect(normPr.externalId).toBe('gh:acme/payments-service#18');
     expect(normPr.allowedPrincipals).toEqual(['role:owner', 'role:admin']);
+  });
+});
+
+describe('@orbitdesk/integrations Gemini RAG embeddings', () => {
+  it('calls gemini-embedding-001 with outputDimensionality=256 and normalizes vectors', async () => {
+    const calls: Array<{ model: string; taskType?: string; dims?: number }> = [];
+    const provider = new GeminiEmbeddingProvider({
+      apiKey: 'fake-gemini-key',
+      client: {
+        models: {
+          embedContent: async (params) => {
+            calls.push({
+              model: params.model,
+              taskType: params.config?.taskType,
+              dims: params.config?.outputDimensionality,
+            });
+            return {
+              embeddings: [
+                {
+                  values: Array.from({ length: EMBEDDING_DIMENSIONS }, (_, i) =>
+                    i === 0 ? 3 : i === 1 ? 4 : 0,
+                  ),
+                },
+              ],
+            };
+          },
+        },
+      },
+    });
+
+    const vectors = await provider.embed(['What webhooks failed?'], {
+      taskType: 'RETRIEVAL_QUERY',
+    });
+    expect(calls[0]).toEqual({
+      model: 'gemini-embedding-001',
+      taskType: 'RETRIEVAL_QUERY',
+      dims: EMBEDDING_DIMENSIONS,
+    });
+    expect(vectors[0]).toHaveLength(EMBEDDING_DIMENSIONS);
+    expect(vectors[0]?.[0]).toBeCloseTo(0.6, 5);
+    expect(vectors[0]?.[1]).toBeCloseTo(0.8, 5);
+  });
+
+  it('resolves Gemini, OpenAI, or local deterministic embedding providers from config', () => {
+    expect(resolveEmbeddingProvider({ LLM_PROVIDER: 'gemini', GEMINI_API_KEY: 'g-key' }).name).toBe(
+      'gemini',
+    );
+    expect(
+      resolveEmbeddingProvider({ EMBEDDING_PROVIDER: 'gemini', LLM_API_KEY: 'g-key' }).name,
+    ).toBe('gemini');
+    expect(resolveEmbeddingProvider({ LLM_PROVIDER: 'openai', LLM_API_KEY: 'o-key' }).name).toBe(
+      'openai',
+    );
+    expect(resolveEmbeddingProvider({ LLM_PROVIDER: 'gemini' }).name).toBe('local_deterministic');
   });
 });

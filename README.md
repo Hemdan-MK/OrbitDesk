@@ -27,7 +27,7 @@ flowchart TB
 apps/
   api/            # Express API (/api/v1/*, /health, /ready)
   worker/         # BullMQ durable workflow worker & health server
-  web/            # React 19 + Vite + Tailwind + Router + TanStack Query workspace (13 routes)
+  web/            # Modular React 19 + Vite + Tailwind + Router + TanStack Query workspace (components/ui, feature modules, 13 pages)
 packages/
   contracts/      # Shared Zod schemas, envelopes, and API contracts
   config/         # Typed environment validation
@@ -56,6 +56,18 @@ scripts/
    ```bash
    cp .env.example .env
    ```
+
+   To enable live **Gemini LLM & RAG vector embeddings** (instead of `local_deterministic`), set in `.env`:
+
+   ```env
+   GEMINI_API_KEY=<your-gemini-api-key>
+   LLM_PROVIDER=gemini
+   LLM_MODEL=gemini-4-hydrogen
+   EMBEDDING_PROVIDER=gemini
+   EMBEDDING_MODEL=gemini-embedding-001
+   ```
+
+   Restart the API and worker after changing `.env`, and click **Sync** on existing integrations in `/integrations` so previously stored deterministic vectors are re-embedded with 256-dim Gemini MRL vectors (`RETRIEVAL_DOCUMENT` / `RETRIEVAL_QUERY`).
 
 2. Start PostgreSQL (`pgvector`), Redis, and RustFS object storage (S3 on host port `9010`, console on `9011`):
 

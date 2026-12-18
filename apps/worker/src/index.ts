@@ -5,6 +5,7 @@ import { Redis } from 'ioredis';
 import { parseWorkerConfig, resolveEncryptionMasterKey } from '@orbitdesk/config';
 import type { DependencyStatus } from '@orbitdesk/contracts';
 import { checkDatabaseHealth, closeDatabasePool, createDatabasePool } from '@orbitdesk/database';
+import { resolveEmbeddingProvider } from '@orbitdesk/integrations';
 import { createLogger } from '@orbitdesk/observability';
 import { createWorkerRuntime, resolveWorkerLlmProvider } from './worker.js';
 
@@ -90,6 +91,7 @@ async function start(): Promise<void> {
       pool,
       redisConnection: bullRedis,
       encryptionMasterKey,
+      embeddingProvider: resolveEmbeddingProvider(config),
       llmProvider: resolveWorkerLlmProvider(config),
       allowPrivateForTest: config.NODE_ENV === 'test',
     },

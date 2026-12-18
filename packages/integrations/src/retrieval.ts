@@ -120,7 +120,7 @@ export async function retrieveAuthorizedContext(
     }
     const lexicalScore = queryTerms.length > 0 ? matches / queryTerms.length : 0;
     const cosine = Number(row.cosine_score);
-    const semanticWeight = queryTerms.length > 0 && matches === 0 && cosine < 0.45 ? 0.2 : 0.5;
+    const semanticWeight = queryTerms.length > 0 && matches === 0 && cosine < 0.35 ? 0.2 : 0.5;
     const combined = Number((cosine * semanticWeight + lexicalScore * 0.5).toFixed(4));
 
     return {
