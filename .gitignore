@@ -27,6 +27,7 @@ Thumbs.db
 !.vscode/extensions.json
 .idea/
 
-# Playwright artifacts
+# Playwright & demo artifacts
 playwright-report/
 test-results/
+demo-videos/

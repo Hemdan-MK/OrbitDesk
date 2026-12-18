@@ -104,6 +104,12 @@ scripts/
 
    GitHub Actions CI ([.github/workflows/ci.yml](./.github/workflows/ci.yml)) also executes `verify` (`format:check`, `lint`, `build`, `typecheck`, `eval`) followed by `e2e-regression` against live PostgreSQL, Redis, and RustFS service containers.
 
+7. Generate paced `1280x720` `.webm` module walkthrough videos (saved to gitignored `demo-videos/`):
+
+   ```bash
+   npm run record:demos
+   ```
+
 ## Frontend Routes (`apps/web`)
 
 The React 19 workspace (`React Router`, `TanStack Query`, `React Hook Form` + `Zod`, `Tailwind CSS`) exposes all 13 enterprise screens:

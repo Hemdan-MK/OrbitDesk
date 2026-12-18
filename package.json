@@ -19,6 +19,7 @@
     "test": "npm run test --workspace=@orbitdesk/contracts && npm run test --workspace=@orbitdesk/config && npm run test --workspace=@orbitdesk/observability && npm run test --workspace=@orbitdesk/auth && npm run test --workspace=@orbitdesk/database && npm run test --workspace=@orbitdesk/integrations && npm run test --workspace=@orbitdesk/ai && npm run test --workspace=@orbitdesk/api && npm run test --workspace=@orbitdesk/worker && npm run test --workspace=@orbitdesk/web",
     "test:e2e": "playwright test",
     "test:regression": "playwright test",
+    "record:demos": "node scripts/record-demos.mjs",
     "check": "npm run format:check && npm run lint && npm run build && npm run typecheck && npm test",
     "eval": "npm run eval --workspace=@orbitdesk/ai",
     "dev:api": "npm run dev --workspace=@orbitdesk/api",
