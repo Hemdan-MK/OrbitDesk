@@ -3,78 +3,110 @@
 :root,
 :root[data-theme='liquid-glass'] {
   color-scheme: light;
-  --bg-canvas: #e9eff7;
-  --bg-surface: rgba(255, 255, 255, 0.68);
-  --bg-surface-solid: rgba(255, 255, 255, 0.92);
-  --bg-elevated: rgba(255, 255, 255, 0.5);
-  --bg-input: rgba(255, 255, 255, 0.86);
-  --border-subtle: rgba(15, 23, 42, 0.1);
-  --border-strong: rgba(255, 255, 255, 0.85);
-  --text-primary: #1d1d1f;
-  --text-secondary: #515560;
-  --text-muted: #6e7381;
-  --accent-primary: #0071e3;
-  --accent-primary-hover: #0062c4;
+  --bg-canvas: #c9ddf6;
+  --bg-surface: rgba(255, 255, 255, 0.48);
+  --surface-bg: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.66) 0%,
+    rgba(255, 255, 255, 0.34) 52%,
+    rgba(255, 255, 255, 0.52) 100%
+  );
+  --bg-surface-solid: rgba(255, 255, 255, 0.88);
+  --bg-elevated: rgba(255, 255, 255, 0.44);
+  --bg-input: rgba(255, 255, 255, 0.62);
+  --border-subtle: rgba(255, 255, 255, 0.68);
+  --border-strong: rgba(255, 255, 255, 0.94);
+  --text-primary: #141926;
+  --text-secondary: #3f485b;
+  --text-muted: #5d677c;
+  --accent-primary: #0066dc;
+  --accent-primary-hover: #0054b8;
   --accent-primary-fg: #ffffff;
-  --accent-soft: rgba(0, 113, 227, 0.11);
-  --accent-text: #005ec0;
-  --surface-blur: blur(26px) saturate(185%);
+  --accent-bg-gradient: linear-gradient(180deg, #1a88ff 0%, #0066dc 100%);
+  --accent-bg-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.48), 0 8px 20px -6px rgba(0, 102, 220, 0.46);
+  --accent-soft: rgba(0, 113, 227, 0.14);
+  --accent-text: #0056bd;
+  --surface-blur: blur(28px) saturate(215%) brightness(1.04);
+  --input-blur: blur(16px) saturate(180%);
   --surface-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.92), 0 10px 30px -12px rgba(15, 23, 42, 0.12),
-    0 2px 6px -1px rgba(15, 23, 42, 0.05);
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.94), inset 1px 0 0 rgba(255, 255, 255, 0.62),
+    inset 0 -1px 2px rgba(15, 42, 96, 0.08), 0 16px 40px -14px rgba(15, 42, 96, 0.2),
+    0 3px 10px -2px rgba(15, 42, 96, 0.08);
+  --subsurface-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 2px 8px -3px rgba(15, 42, 96, 0.08);
   --canvas-bg-image:
-    radial-gradient(960px 540px at 8% -10%, rgba(125, 179, 255, 0.36), transparent 62%),
-    radial-gradient(840px 500px at 95% 4%, rgba(169, 214, 245, 0.34), transparent 58%),
-    radial-gradient(760px 540px at 52% 105%, rgba(198, 216, 248, 0.32), transparent 60%);
+    radial-gradient(900px 620px at 8% -6%, rgba(38, 126, 255, 0.44), transparent 58%),
+    radial-gradient(780px 560px at 94% 6%, rgba(42, 206, 222, 0.36), transparent 56%),
+    radial-gradient(740px 520px at 78% 88%, rgba(255, 168, 138, 0.28), transparent 58%),
+    radial-gradient(840px 620px at 16% 96%, rgba(110, 126, 255, 0.32), transparent 60%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.22) 0%, rgba(201, 221, 246, 0.1) 100%);
+  --dock-radius: 24px;
 }
 
 :root[data-theme='graphite'] {
   color-scheme: dark;
-  --bg-canvas: #0c0d10;
-  --bg-surface: rgba(20, 22, 27, 0.9);
-  --bg-surface-solid: #14161b;
-  --bg-elevated: #191c23;
-  --bg-input: #101217;
-  --border-subtle: #252933;
-  --border-strong: rgba(255, 255, 255, 0.08);
-  --text-primary: #f2f4f8;
-  --text-secondary: #9aa1b0;
-  --text-muted: #6c7383;
+  --bg-canvas: #090a0e;
+  --bg-surface: rgba(20, 23, 31, 0.78);
+  --surface-bg: linear-gradient(155deg, rgba(26, 30, 41, 0.86) 0%, rgba(16, 18, 25, 0.82) 100%);
+  --bg-surface-solid: #141720;
+  --bg-elevated: rgba(27, 31, 42, 0.88);
+  --bg-input: rgba(13, 15, 21, 0.92);
+  --border-subtle: #262b38;
+  --border-strong: rgba(255, 255, 255, 0.12);
+  --text-primary: #f4f6fb;
+  --text-secondary: #a1a8b8;
+  --text-muted: #70788a;
   --accent-primary: #5e6ad2;
   --accent-primary-hover: #6e7ae0;
   --accent-primary-fg: #ffffff;
-  --accent-soft: rgba(94, 106, 210, 0.16);
-  --accent-text: #8c96eb;
-  --surface-blur: blur(12px);
+  --accent-bg-gradient: linear-gradient(180deg, #6b77e5 0%, #5662cb 100%);
+  --accent-bg-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 20px -8px rgba(94, 106, 210, 0.45);
+  --accent-soft: rgba(94, 106, 210, 0.18);
+  --accent-text: #97a1f3;
+  --surface-blur: blur(20px) saturate(140%);
+  --input-blur: blur(10px);
   --surface-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.04), 0 10px 28px -12px rgba(0, 0, 0, 0.55);
-  --canvas-bg-image: radial-gradient(
-    900px 420px at 20% -10%,
-    rgba(94, 106, 210, 0.09),
-    transparent 60%
-  );
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.06), 0 14px 34px -14px rgba(0, 0, 0, 0.65);
+  --subsurface-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --canvas-bg-image:
+    radial-gradient(960px 480px at 18% -12%, rgba(94, 106, 210, 0.16), transparent 60%),
+    radial-gradient(700px 420px at 88% 100%, rgba(56, 189, 248, 0.07), transparent 62%);
+  --dock-radius: 18px;
 }
 
 :root[data-theme='paper'] {
   color-scheme: light;
-  --bg-canvas: #faf9f6;
+  --bg-canvas: #f6f4ee;
   --bg-surface: #ffffff;
+  --surface-bg: linear-gradient(180deg, #ffffff 0%, #fcfbf8 100%);
   --bg-surface-solid: #ffffff;
-  --bg-elevated: #f4f2ec;
+  --bg-elevated: #f3f0e8;
   --bg-input: #ffffff;
-  --border-subtle: #e5e2da;
-  --border-strong: #d4d0c5;
-  --text-primary: #161615;
-  --text-secondary: #57534e;
-  --text-muted: #78716c;
+  --border-subtle: #e3dfd4;
+  --border-strong: #cfc9ba;
+  --text-primary: #171716;
+  --text-secondary: #534f49;
+  --text-muted: #767067;
   --accent-primary: #1f2937;
   --accent-primary-hover: #111827;
   --accent-primary-fg: #ffffff;
+  --accent-bg-gradient: linear-gradient(180deg, #273244 0%, #161e29 100%);
+  --accent-bg-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 12px -4px rgba(22, 22, 21, 0.28);
   --accent-soft: rgba(31, 41, 55, 0.08);
   --accent-text: #1f2937;
   --surface-blur: none;
-  --surface-shadow: 0 1px 3px 0 rgba(22, 22, 21, 0.06), 0 6px 20px -12px rgba(22, 22, 21, 0.08);
-  --canvas-bg-image: none;
+  --input-blur: none;
+  --surface-shadow: 0 1px 3px 0 rgba(22, 22, 21, 0.06), 0 8px 24px -14px rgba(22, 22, 21, 0.1);
+  --subsurface-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --canvas-bg-image: radial-gradient(
+    900px 440px at 50% -10%,
+    rgba(214, 206, 189, 0.28),
+    transparent 65%
+  );
+  --dock-radius: 16px;
 }
 
 @layer base {
@@ -112,9 +144,12 @@
     background-color: var(--bg-input);
     color: var(--text-primary);
     border: 1px solid var(--border-subtle);
+    backdrop-filter: var(--input-blur);
+    -webkit-backdrop-filter: var(--input-blur);
     transition:
       border-color 150ms ease,
-      box-shadow 150ms ease;
+      box-shadow 150ms ease,
+      background-color 150ms ease;
   }
 
   input:not([type='checkbox']):not([type='radio']):focus,
@@ -139,16 +174,47 @@
 }
 
 .orbit-surface {
-  background-color: var(--bg-surface);
+  background: var(--surface-bg);
   border: 1px solid var(--border-subtle);
   backdrop-filter: var(--surface-blur);
   -webkit-backdrop-filter: var(--surface-blur);
   box-shadow: var(--surface-shadow);
 }
 
+.orbit-glass-dock {
+  background: var(--surface-bg);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: var(--surface-blur);
+  -webkit-backdrop-filter: var(--surface-blur);
+  box-shadow: var(--surface-shadow);
+  border-radius: var(--dock-radius);
+}
+
 .orbit-subsurface {
   background-color: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
+  box-shadow: var(--subsurface-shadow);
+}
+
+.orbit-card-hover {
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.orbit-card-hover:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-strong);
+}
+
+.orbit-pill-glass {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--subsurface-shadow);
+  backdrop-filter: var(--input-blur);
+  -webkit-backdrop-filter: var(--input-blur);
+  border-radius: 9999px;
 }
 
 .orbit-border-subtle {
@@ -176,12 +242,13 @@
 }
 
 .orbit-accent-bg {
-  background-color: var(--accent-primary);
+  background: var(--accent-bg-gradient);
   color: var(--accent-primary-fg);
+  box-shadow: var(--accent-bg-shadow);
 }
 
 .orbit-accent-bg:hover {
-  background-color: var(--accent-primary-hover);
+  background: var(--accent-primary-hover);
 }
 
 .orbit-accent-soft {

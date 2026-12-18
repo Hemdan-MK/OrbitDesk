@@ -3,11 +3,11 @@ import type { ReactNode } from 'react';
 export type BadgeTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  neutral: 'bg-slate-500/10 orbit-text-secondary border-slate-500/25',
-  success: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30',
-  warning: 'bg-amber-500/15 text-amber-500 border-amber-500/35',
-  danger: 'bg-red-500/15 text-red-500 border-red-500/30',
-  info: 'orbit-accent-soft border-sky-500/30',
+  neutral: 'bg-slate-500/12 orbit-text-secondary border-slate-500/25 backdrop-blur-sm',
+  success: 'bg-emerald-500/15 text-emerald-600 border-emerald-500/35 backdrop-blur-sm',
+  warning: 'bg-amber-500/15 text-amber-600 border-amber-500/35 backdrop-blur-sm',
+  danger: 'bg-red-500/15 text-red-600 border-red-500/35 backdrop-blur-sm',
+  info: 'orbit-accent-soft border-[var(--border-strong)] backdrop-blur-sm',
 };
 
 export function statusToBadgeTone(status: string): BadgeTone {

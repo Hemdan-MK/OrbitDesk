@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, CheckCircle2, CreditCard } from 'lucide-react';
+import { Activity, Bot, Check, CheckCircle2, Cpu, CreditCard, DollarSign } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -20,6 +20,7 @@ import {
   cancelSubscription,
   completeTestCheckout,
   fetchBillingSnapshot,
+  fetchDashboardOverview,
   initiateCheckout,
 } from '../lib/api';
 
@@ -38,6 +39,16 @@ export function BillingPage() {
     queryFn: () => fetchBillingSnapshot(apiBaseUrl, session!.token),
     enabled: Boolean(session),
   });
+
+  const overviewQuery = useQuery({
+    queryKey: ['dashboard-overview', session?.activeOrganization.id],
+    queryFn: () => fetchDashboardOverview(apiBaseUrl, session!.token),
+    enabled: Boolean(session),
+    retry: false,
+  });
+
+  const aiMetrics = overviewQuery.data?.aiMetrics;
+  const hasAiTelemetry = Boolean(aiMetrics && typeof aiMetrics.monthlyAiRequests === 'number');
 
   const returnSessionId = searchParams.get('session_id');
   useEffect(() => {
@@ -207,6 +218,82 @@ export function BillingPage() {
               onCompleteTestCheckout={handleCompleteTestPayment}
               onDismiss={() => setPendingCheckout(null)}
             />
+          )}
+
+          {hasAiTelemetry && aiMetrics && (
+            <Card className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle>AI Usage, Latency &amp; Provider Telemetry</CardTitle>
+                  <p className="mt-0.5 text-xs orbit-text-secondary">
+                    Real-time LLM inference, vector RAG engine, latency, and estimated monthly
+                    spend.
+                  </p>
+                </div>
+                {aiMetrics.aiProvider && (
+                  <Badge
+                    tone={aiMetrics.aiProvider === 'local_deterministic' ? 'warning' : 'success'}
+                  >
+                    <Cpu className="mr-1 h-3 w-3" />
+                    LLM: {aiMetrics.aiProvider}
+                    {aiMetrics.embeddingProvider ? ` · RAG: ${aiMetrics.embeddingProvider}` : ''}
+                  </Badge>
+                )}
+              </div>
+
+              <dl className="grid gap-4 sm:grid-cols-4">
+                <div className="orbit-subsurface rounded-xl p-3.5">
+                  <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider orbit-text-muted">
+                    <Bot className="h-3.5 w-3.5 orbit-accent" /> AI Requests Quota
+                  </dt>
+                  <dd className="mt-2 space-y-2 text-lg font-bold orbit-text-primary">
+                    <div>
+                      {aiMetrics.monthlyAiRequests} / {aiMetrics.monthlyAiLimit}
+                    </div>
+                    <ProgressBar
+                      value={aiMetrics.monthlyAiRequests}
+                      max={aiMetrics.monthlyAiLimit}
+                    />
+                  </dd>
+                </div>
+
+                <div className="orbit-subsurface rounded-xl p-3.5">
+                  <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider orbit-text-muted">
+                    <Activity className="h-3.5 w-3.5 orbit-accent" /> Average Latency
+                  </dt>
+                  <dd className="mt-2 font-mono text-lg font-bold orbit-text-primary">
+                    {aiMetrics.avgLatencyMs} ms
+                  </dd>
+                  <p className="mt-0.5 text-[11px] orbit-text-secondary">
+                    Mean completion time across workflow &amp; chat turns
+                  </p>
+                </div>
+
+                <div className="orbit-subsurface rounded-xl p-3.5">
+                  <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider orbit-text-muted">
+                    <DollarSign className="h-3.5 w-3.5 orbit-accent" /> Estimated Cost
+                  </dt>
+                  <dd className="mt-2 font-mono text-lg font-bold orbit-text-primary">
+                    ${aiMetrics.estimatedCostUsd.toFixed(4)}
+                  </dd>
+                  <p className="mt-0.5 text-[11px] orbit-text-secondary">
+                    Current billing cycle token estimate
+                  </p>
+                </div>
+
+                <div className="orbit-subsurface rounded-xl p-3.5">
+                  <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider orbit-text-muted">
+                    <Cpu className="h-3.5 w-3.5 orbit-accent" /> Active Engine
+                  </dt>
+                  <dd className="mt-2 text-sm font-semibold orbit-text-primary">
+                    {aiMetrics.aiProvider ?? 'gemini'}
+                  </dd>
+                  <p className="mt-0.5 text-[11px] orbit-text-secondary">
+                    Embeddings: {aiMetrics.embeddingProvider ?? 'gemini'}
+                  </p>
+                </div>
+              </dl>
+            </Card>
           )}
 
           <div className="grid gap-4 md:grid-cols-2">

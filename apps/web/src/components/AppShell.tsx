@@ -110,16 +110,22 @@ export function AppShell() {
   }
 
   return (
-    <div className="orbit-backdrop min-h-screen md:flex">
+    <div className="orbit-backdrop min-h-screen overflow-x-hidden md:flex">
       <aside
-        className={`orbit-surface flex flex-col justify-between border-b transition-all duration-200 md:sticky md:top-0 md:h-screen md:shrink-0 md:border-b-0 md:border-r ${
-          collapsed ? 'md:w-[74px]' : 'md:w-64'
+        className={`orbit-glass-dock flex flex-col justify-between transition-[width] duration-200 md:sticky md:top-3 md:my-3 md:ml-3 md:h-[calc(100vh-1.5rem)] md:shrink-0 ${
+          collapsed ? 'md:w-[76px]' : 'md:w-[264px]'
         }`}
       >
-        <div>
-          <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3.5 py-3.5">
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div
+            className={`flex border-b border-[var(--border-subtle)] ${
+              collapsed
+                ? 'flex-col items-center gap-2 px-2 py-3'
+                : 'items-center justify-between gap-2 px-3.5 py-3.5'
+            }`}
+          >
             <div className="flex items-center gap-2.5 overflow-hidden">
-              <div className="orbit-accent-bg flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-sm font-bold shadow-xs">
+              <div className="orbit-accent-bg flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl text-sm font-bold">
                 O
               </div>
               {!collapsed && (
@@ -135,7 +141,7 @@ export function AppShell() {
                 type="button"
                 onClick={() => setMobileMenuOpen((prev) => !prev)}
                 aria-label="Toggle navigation menu"
-                className="orbit-subsurface rounded-lg p-1.5 orbit-text-secondary md:hidden"
+                className="orbit-subsurface rounded-xl p-1.5 orbit-text-secondary md:hidden"
               >
                 <Menu className="h-4 w-4" />
               </button>
@@ -144,7 +150,7 @@ export function AppShell() {
                 onClick={() => setCollapsed((prev) => !prev)}
                 aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
                 title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                className="orbit-subsurface hidden rounded-lg p-1.5 orbit-text-secondary transition hover:text-[var(--text-primary)] md:inline-flex"
+                className="orbit-subsurface hidden h-8 w-8 items-center justify-center rounded-xl orbit-text-secondary transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] md:inline-flex"
               >
                 {collapsed ? (
                   <PanelLeftOpen className="h-4 w-4" />
@@ -184,7 +190,7 @@ export function AppShell() {
           )}
 
           <nav
-            className={`${mobileMenuOpen ? 'block' : 'hidden'} space-y-4 overflow-y-auto p-2.5 md:block`}
+            className={`${mobileMenuOpen ? 'block' : 'hidden'} flex-1 space-y-3 overflow-y-auto p-2.5 md:block`}
             aria-label="Main Navigation"
           >
             {NAV_GROUPS.map((section) => (
@@ -194,7 +200,7 @@ export function AppShell() {
                     {section.group}
                   </p>
                 )}
-                <div className="space-y-0.5">
+                <div className="space-y-1">
                   {section.items.map(({ to, label, icon: Icon, end, badgeKey }) => (
                     <NavLink
                       key={to}
@@ -202,17 +208,26 @@ export function AppShell() {
                       end={end}
                       onClick={() => setMobileMenuOpen(false)}
                       title={collapsed ? label : undefined}
+                      aria-label={label}
                       className={({ isActive }) =>
-                        `group flex items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium transition ${
+                        `group relative flex items-center rounded-xl text-sm font-medium transition ${
+                          collapsed
+                            ? 'mx-auto h-10 w-10 justify-center p-0'
+                            : 'justify-between gap-2.5 px-2.5 py-2'
+                        } ${
                           isActive
-                            ? 'orbit-accent-soft font-semibold'
-                            : 'orbit-text-secondary hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]'
+                            ? 'orbit-accent-soft border border-[var(--border-strong)] font-semibold shadow-xs'
+                            : 'border border-transparent orbit-text-secondary hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]'
                         }`
                       }
                     >
                       {({ isActive }) => (
                         <>
-                          <span className="flex items-center gap-2.5 overflow-hidden">
+                          <span
+                            className={`flex items-center overflow-hidden ${
+                              collapsed ? 'justify-center' : 'gap-2.5'
+                            }`}
+                          >
                             <Icon
                               className={`h-4 w-4 shrink-0 ${
                                 isActive
@@ -223,9 +238,15 @@ export function AppShell() {
                             {!collapsed && <span className="truncate">{label}</span>}
                           </span>
                           {!collapsed && badgeKey === 'approvals' && pendingApprovals > 0 && (
-                            <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-700">
+                            <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-600">
                               {pendingApprovals}
                             </span>
+                          )}
+                          {collapsed && badgeKey === 'approvals' && pendingApprovals > 0 && (
+                            <span
+                              className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white/70"
+                              aria-label={`${pendingApprovals} pending approvals`}
+                            />
                           )}
                         </>
                       )}
@@ -238,9 +259,9 @@ export function AppShell() {
         </div>
 
         {session && (
-          <div className="border-t border-[var(--border-subtle)] p-3">
+          <div className="border-t border-[var(--border-subtle)] p-2.5">
             {!collapsed && (
-              <p className="mb-2 truncate font-mono text-[11px] orbit-text-secondary">
+              <p className="mb-2 truncate px-1 font-mono text-[11px] orbit-text-secondary">
                 {session.user.email}
               </p>
             )}
@@ -248,9 +269,12 @@ export function AppShell() {
               type="button"
               onClick={() => void signOut()}
               title="Sign out"
-              className="orbit-subsurface flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold orbit-text-primary transition hover:border-red-400/50 hover:text-red-600"
+              aria-label="Sign out"
+              className={`orbit-subsurface flex items-center justify-center rounded-xl text-xs font-semibold orbit-text-primary transition hover:border-red-400/50 hover:text-red-600 ${
+                collapsed ? 'mx-auto h-10 w-10 p-0' : 'w-full gap-1.5 px-3 py-2'
+              }`}
             >
-              <LogOut className="h-3.5 w-3.5 shrink-0" />
+              <LogOut className="h-4 w-4 shrink-0" />
               {!collapsed && <span>Sign out</span>}
             </button>
           </div>
@@ -258,21 +282,21 @@ export function AppShell() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="orbit-surface sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b px-6 py-2.5">
+        <header className="orbit-glass-dock sticky top-3 z-20 mx-4 mt-3 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 md:mx-6">
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="orbit-subsurface inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-medium orbit-text-secondary transition hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
+            className="orbit-pill-glass inline-flex items-center gap-2 px-3.5 py-1.5 text-xs font-medium orbit-text-secondary transition hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
           >
             <Command className="orbit-accent h-3.5 w-3.5" />
             <span>Quick Command…</span>
-            <kbd className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono text-[10px]">
+            <kbd className="rounded-md border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono text-[10px]">
               Ctrl K
             </kbd>
           </button>
 
           <div
-            className="orbit-subsurface inline-flex items-center rounded-xl p-0.5"
+            className="orbit-pill-glass inline-flex items-center p-1"
             role="group"
             aria-label="Design Theme"
           >
@@ -282,9 +306,9 @@ export function AppShell() {
                 type="button"
                 onClick={() => setTheme(opt.id)}
                 aria-pressed={theme === opt.id}
-                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
                   theme === opt.id
-                    ? 'orbit-accent-bg shadow-xs'
+                    ? 'orbit-accent-bg'
                     : 'orbit-text-secondary hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -294,7 +318,7 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 p-6">
+        <main className="mx-auto w-full max-w-6xl flex-1 p-4 md:p-6">
           <Outlet />
         </main>
       </div>
