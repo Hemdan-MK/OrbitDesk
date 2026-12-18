@@ -466,7 +466,7 @@ export function DashboardPage() {
                     Cross-Tool Briefing
                   </p>
                   <p className="mt-0.5 text-[11px] orbit-text-muted">
-                    Ask Gemini RAG across Jira, Slack, Drive &amp; GitHub
+                    Ask across Jira, Slack, Drive &amp; GitHub
                   </p>
                 </Link>
                 <Link

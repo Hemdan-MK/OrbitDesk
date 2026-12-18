@@ -11,6 +11,7 @@ import { AuthPage } from './pages/AuthPage';
 import { BillingPage } from './pages/BillingPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { IntegrationsPage } from './pages/IntegrationsPage';
+import { JiraHistoryPage } from './pages/JiraHistoryPage';
 import { KnowledgePage } from './pages/KnowledgePage';
 import { SettingsHubPage } from './pages/SettingsHubPage';
 import { TeamPage } from './pages/TeamPage';
@@ -70,6 +71,7 @@ export function App({ apiBaseUrl = DEFAULT_API_BASE_URL }: { apiBaseUrl?: string
               <Route path="/integrations" element={<IntegrationsPage />} />
               <Route path="/knowledge" element={<KnowledgePage />} />
               <Route path="/workflows" element={<WorkflowsPage initialTab="runs" />} />
+              <Route path="/workflows/jira-history" element={<JiraHistoryPage />} />
               <Route path="/approvals" element={<ApprovalCenterPage />} />
               <Route path="/reports" element={<WorkflowsPage initialTab="reports" />} />
               <Route path="/settings" element={<SettingsHubPage initialTab="organization" />} />

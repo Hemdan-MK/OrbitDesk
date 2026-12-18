@@ -18,6 +18,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import {
   cancelSubscription,
+  cancelSubscriptionNow,
   completeTestCheckout,
   fetchBillingSnapshot,
   fetchDashboardOverview,
@@ -135,6 +136,30 @@ export function BillingPage() {
     }
   }
 
+  async function handleCancelNow() {
+    if (!session) return;
+    setBusyAction('cancel-now');
+    try {
+      await cancelSubscriptionNow(apiBaseUrl, session.token);
+      setPendingCheckout(null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['billing'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] }),
+      ]);
+      setNotice({
+        tone: 'info',
+        text: 'Subscription canceled immediately and reverted to Starter (free) plan.',
+      });
+    } catch (err) {
+      setNotice({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Immediate cancellation failed',
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   const isPro = data?.planCode === 'pro';
 
   return (
@@ -207,6 +232,13 @@ export function BillingPage() {
                 onClick={() => void handleCancel()}
               >
                 {busyAction === 'cancel' ? 'Updating…' : 'Cancel at Period End'}
+              </Button>
+              <Button
+                variant="danger"
+                disabled={busyAction !== null || !isPro}
+                onClick={() => void handleCancelNow()}
+              >
+                {busyAction === 'cancel-now' ? 'Canceling…' : 'Subscription Cancel Now'}
               </Button>
             </div>
           </Card>

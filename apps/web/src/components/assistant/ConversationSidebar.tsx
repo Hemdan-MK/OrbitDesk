@@ -1,4 +1,4 @@
-import { Cpu, MessageSquare, Plus, Search } from 'lucide-react';
+import { MessageSquare, Plus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { ConversationSummary } from '../../lib/api';
 import { Button } from '../ui';
@@ -14,15 +14,11 @@ export function ConversationSidebar({
   activeId,
   onSelect,
   onNewChat,
-  aiBackend,
-  ragBackend,
 }: {
   conversations: ConversationSummary[];
   activeId: string | null;
   onSelect: (id: string) => void;
   onNewChat: () => void;
-  aiBackend?: string;
-  ragBackend?: string;
 }) {
   const [filter, setFilter] = useState('');
 
@@ -61,7 +57,7 @@ export function ConversationSidebar({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-2.5">
+      <div className="orbit-scroll flex-1 overflow-y-auto p-2.5">
         {visible.length === 0 ? (
           <div className="orbit-subsurface rounded-2xl p-3.5 text-xs orbit-text-muted">
             {conversations.length === 0
@@ -107,17 +103,6 @@ export function ConversationSidebar({
           </ul>
         )}
       </div>
-
-      {aiBackend && (
-        <div className="border-t border-[var(--border-subtle)] px-3.5 py-2.5">
-          <div className="flex items-center gap-1.5 text-[11px] orbit-text-secondary">
-            <Cpu className="h-3.5 w-3.5 shrink-0 orbit-accent" />
-            <span className="truncate font-mono">
-              {aiBackend} · {ragBackend ?? aiBackend}
-            </span>
-          </div>
-        </div>
-      )}
     </aside>
   );
 }

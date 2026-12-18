@@ -255,3 +255,26 @@
   background-color: var(--accent-soft);
   color: var(--accent-text);
 }
+
+.orbit-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(110, 126, 150, 0.35) transparent;
+}
+
+.orbit-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.orbit-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.orbit-scroll::-webkit-scrollbar-thumb {
+  background: rgba(110, 126, 150, 0.32);
+  border-radius: 9999px;
+}
+
+.orbit-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(110, 126, 150, 0.5);
+}

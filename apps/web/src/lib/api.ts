@@ -64,10 +64,24 @@ export interface JiraIssueItem {
   id: string;
   key: string;
   title: string;
+  content?: string;
   status: string | null;
   priority: string | null;
   url: string | null;
   visibility: string;
+  syncedAt?: string;
+  createdAt?: string;
+  sourceUpdatedAt?: string | null;
+  connectionName?: string | null;
+  projectKey?: string | null;
+  projectName?: string | null;
+  issueType?: string | null;
+  assignee?: string | null;
+  reporter?: string | null;
+  creator?: string | null;
+  labels?: string[];
+  commentCount?: number;
+  securityLevel?: string | null;
 }
 
 export interface KnowledgeStatus {
@@ -498,10 +512,15 @@ export function deleteConnection(baseUrl: string, token: string, connectionId: s
   });
 }
 
-export function fetchJiraIssues(baseUrl: string, token: string) {
-  return apiRequest<{ issues: JiraIssueItem[] }>(baseUrl, '/api/v1/integrations/jira/issues', {
-    token,
-  });
+export function fetchJiraIssues(baseUrl: string, token: string, limit = 100) {
+  const safeLimit = Math.max(1, Math.min(100, limit));
+  return apiRequest<{ issues: JiraIssueItem[] }>(
+    baseUrl,
+    `/api/v1/integrations/jira/issues?limit=${safeLimit}`,
+    {
+      token,
+    },
+  );
 }
 
 export function fetchKnowledgeStatus(baseUrl: string, token: string) {
@@ -725,6 +744,13 @@ export function completeTestCheckout(
 
 export function cancelSubscription(baseUrl: string, token: string) {
   return apiRequest(baseUrl, '/api/v1/billing/cancel', { method: 'POST', token });
+}
+
+export function cancelSubscriptionNow(baseUrl: string, token: string) {
+  return apiRequest<{
+    subscription: { planCode: string; planName: string; status: string };
+    downgradedTo: string;
+  }>(baseUrl, '/api/v1/billing/cancel-now', { method: 'POST', token });
 }
 
 export function fetchAuditEvents(baseUrl: string, token: string, limit = 50) {

@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OrbitDesk — Product &amp; Architecture Screenshot Showcase</title>
+    <style>
+      :root {
+        --bg: #d3e2f8;
+        --glass: rgba(255, 255, 255, 0.56);
+        --border: rgba(255, 255, 255, 0.78);
+        --ink: #131926;
+        --muted: #495367;
+        --accent: #0066dc;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        color: var(--ink);
+        background:
+          radial-gradient(960px 620px at 8% -8%, rgba(38, 126, 255, 0.42), transparent 58%),
+          radial-gradient(840px 560px at 94% 6%, rgba(42, 206, 222, 0.34), transparent 56%),
+          radial-gradient(760px 520px at 82% 88%, rgba(255, 168, 138, 0.28), transparent 58%),
+          var(--bg);
+        background-attachment: fixed;
+        padding: 40px 24px 64px;
+      }
+      .container { max-width: 1280px; margin: 0 auto; }
+      header {
+        background: var(--glass);
+        border: 1px solid var(--border);
+        backdrop-filter: blur(26px) saturate(200%);
+        -webkit-backdrop-filter: blur(26px) saturate(200%);
+        border-radius: 26px;
+        padding: 28px 32px;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 18px 42px -18px rgba(15, 42, 96, 0.22);
+        margin-bottom: 32px;
+      }
+      .eyebrow {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--accent);
+        background: rgba(0, 102, 220, 0.12);
+        padding: 4px 10px;
+        border-radius: 9999px;
+      }
+      h1 { margin: 12px 0 8px; font-size: clamp(1.6rem, 2.5vw, 2.2rem); letter-spacing: -0.02em; }
+      .lead { margin: 0; color: var(--muted); max-width: 780px; line-height: 1.55; }
+      .grid { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); }
+      @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+      .card {
+        background: var(--glass);
+        border: 1px solid var(--border);
+        backdrop-filter: blur(26px) saturate(200%);
+        -webkit-backdrop-filter: blur(26px) saturate(200%);
+        border-radius: 24px;
+        overflow: hidden;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.92), 0 16px 38px -16px rgba(15, 42, 96, 0.22);
+        transition: transform 0.2s ease;
+      }
+      .card:hover { transform: translateY(-3px); }
+      .chrome {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 16px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.55);
+      }
+      .dots { display: flex; gap: 6px; }
+      .dots span { width: 10px; height: 10px; border-radius: 9999px; background: rgba(19, 25, 38, 0.18); }
+      .dots span:nth-child(1) { background: #ff5f57; }
+      .dots span:nth-child(2) { background: #febc2e; }
+      .dots span:nth-child(3) { background: #28c840; }
+      .badge {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--accent);
+        background: rgba(0, 102, 220, 0.12);
+        padding: 3px 10px;
+        border-radius: 9999px;
+      }
+      .shot-btn { display: block; width: 100%; border: 0; padding: 0; background: transparent; cursor: zoom-in; }
+      .shot-btn img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; }
+      .meta { padding: 18px 20px 20px; }
+      .meta h2 { margin: 0 0 6px; font-size: 1.05rem; }
+      .meta p { margin: 0 0 14px; font-size: 0.9rem; color: var(--muted); line-height: 1.5; }
+      .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+      .btn-link {
+        border: 1px solid rgba(19, 25, 38, 0.14);
+        background: rgba(255, 255, 255, 0.7);
+        color: var(--ink);
+        font-size: 12px;
+        font-weight: 600;
+        padding: 6px 12px;
+        border-radius: 10px;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      .btn-link:hover { border-color: var(--accent); color: var(--accent); }
+      dialog {
+        max-width: min(94vw, 1440px);
+        border: 1px solid rgba(255,255,255,0.4);
+        border-radius: 20px;
+        padding: 0;
+        background: #0e131e;
+        color: #f4f6fb;
+        box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+      }
+      dialog::backdrop { background: rgba(9, 12, 20, 0.72); backdrop-filter: blur(8px); }
+      .lb-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid rgba(255,255,255,0.12); }
+      .lb-img { display: block; width: 100%; max-height: 78vh; object-fit: contain; }
+      .lb-cap { padding: 12px 20px 16px; font-size: 13px; color: #b7c0d1; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <span class="eyebrow">OrbitDesk · Production AI SaaS Showcase</span>
+        <h1>High-DPI Interface &amp; Architecture Gallery</h1>
+        <p class="lead">
+          All screenshots captured directly from a live OrbitDesk full-stack session (React 19 + Apple Liquid Glass UI, Express + GraphQL API, PostgreSQL pgvector, Redis + BullMQ durable worker). Click any screenshot to inspect fullscreen or download high-resolution PNGs for LinkedIn &amp; portfolio posts.
+        </p>
+      </header>
+      <main class="grid">
+        
+      <article class="card" data-idx="0">
+        <div class="chrome">
+          <div class="dots"><span></span><span></span><span></span></div>
+          <span class="badge">Executive Overview</span>
+        </div>
+        <button class="shot-btn" type="button" onclick="openLightbox('01-dashboard-liquid-glass.png', 'Operations Dashboard — Apple Liquid Glass', 'Translucent Liquid Glass command center featuring real-time Recharts telemetry, indexed vector chunk distribution, connected sync pulse, pending approval queue, and quick playbooks.')">
+          <img src="./01-dashboard-liquid-glass.png" alt="Operations Dashboard — Apple Liquid Glass" loading="lazy" />
+        </button>
+        <div class="meta">
+          <h2>Operations Dashboard — Apple Liquid Glass</h2>
+          <p>Translucent Liquid Glass command center featuring real-time Recharts telemetry, indexed vector chunk distribution, connected sync pulse, pending approval queue, and quick playbooks.</p>
+          <div class="actions">
+            <a class="btn-link" href="./01-dashboard-liquid-glass.png" download="01-dashboard-liquid-glass.png">Download PNG</a>
+            <button class="btn-link" type="button" onclick="openLightbox('01-dashboard-liquid-glass.png', 'Operations Dashboard — Apple Liquid Glass', 'Translucent Liquid Glass command center featuring real-time Recharts telemetry, indexed vector chunk distribution, connected sync pulse, pending approval queue, and quick playbooks.')">Inspect Fullscreen</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" data-idx="1">
+        <div class="chrome">
+          <div class="dots"><span></span><span></span><span></span></div>
+          <span class="badge">Evidence-Backed RAG</span>
+        </div>
+        <button class="shot-btn" type="button" onclick="openLightbox('02-ai-assistant-studio.png', 'AI Workflow Assistant Studio', 'Full-height split chat studio with thread filtering, chronological evidence-backed responses (Verified Facts, Inferences, Recommendations, Citations), source filters, and Save to Reports.')">
+          <img src="./02-ai-assistant-studio.png" alt="AI Workflow Assistant Studio" loading="lazy" />
+        </button>
+        <div class="meta">
+          <h2>AI Workflow Assistant Studio</h2>
+          <p>Full-height split chat studio with thread filtering, chronological evidence-backed responses (Verified Facts, Inferences, Recommendations, Citations), source filters, and Save to Reports.</p>
+          <div class="actions">
+            <a class="btn-link" href="./02-ai-assistant-studio.png" download="02-ai-assistant-studio.png">Download PNG</a>
+            <button class="btn-link" type="button" onclick="openLightbox('02-ai-assistant-studio.png', 'AI Workflow Assistant Studio', 'Full-height split chat studio with thread filtering, chronological evidence-backed responses (Verified Facts, Inferences, Recommendations, Citations), source filters, and Save to Reports.')">Inspect Fullscreen</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" data-idx="2">
+        <div class="chrome">
+          <div class="dots"><span></span><span></span><span></span></div>
+          <span class="badge">BullMQ Checkpoints</span>
+        </div>
+        <button class="shot-btn" type="button" onclick="openLightbox('03-workflows-and-reports.png', 'Durable Workflow Execution & Evidence Reports', 'Independently scrollable workflow runs list paired with a pinned run detail header, step-by-step BullMQ recovery checkpoints, and unified Evidence Reports.')">
+          <img src="./03-workflows-and-reports.png" alt="Durable Workflow Execution & Evidence Reports" loading="lazy" />
+        </button>
+        <div class="meta">
+          <h2>Durable Workflow Execution & Evidence Reports</h2>
+          <p>Independently scrollable workflow runs list paired with a pinned run detail header, step-by-step BullMQ recovery checkpoints, and unified Evidence Reports.</p>
+          <div class="actions">
+            <a class="btn-link" href="./03-workflows-and-reports.png" download="03-workflows-and-reports.png">Download PNG</a>
+            <button class="btn-link" type="button" onclick="openLightbox('03-workflows-and-reports.png', 'Durable Workflow Execution & Evidence Reports', 'Independently scrollable workflow runs list paired with a pinned run detail header, step-by-step BullMQ recovery checkpoints, and unified Evidence Reports.')">Inspect Fullscreen</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" data-idx="3">
+        <div class="chrome">
+          <div class="dots"><span></span><span></span><span></span></div>
+          <span class="badge">Traceability</span>
+        </div>
+        <button class="shot-btn" type="button" onclick="openLightbox('04-jira-sync-history.png', 'Synced Jira History & Forensic Explorer', 'Dedicated audit view under Workflows & Reports with search, project/priority/who/date filters, assignee/reporter metadata, ACL visibility badges, payload inspector, and CSV export.')">
+          <img src="./04-jira-sync-history.png" alt="Synced Jira History & Forensic Explorer" loading="lazy" />
+        </button>
+        <div class="meta">
+          <h2>Synced Jira History & Forensic Explorer</h2>
+          <p>Dedicated audit view under Workflows & Reports with search, project/priority/who/date filters, assignee/reporter metadata, ACL visibility badges, payload inspector, and CSV export.</p>
+          <div class="actions">
+            <a class="btn-link" href="./04-jira-sync-history.png" download="04-jira-sync-history.png">Download PNG</a>
+            <button class="btn-link" type="button" onclick="openLightbox('04-jira-sync-history.png', 'Synced Jira History & Forensic Explorer', 'Dedicated audit view under Workflows & Reports with search, project/priority/who/date filters, assignee/reporter metadata, ACL visibility badges, payload inspector, and CSV export.')">Inspect Fullscreen</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" data-idx="4">
+        <div class="chrome">
+          <div class="dots"><span></span><span></span><span></span></div>
+          <span class="badge">Safety Gate</span>
+        </div>
+        <button class="shot-btn" type="button" onclick="openLightbox('05-approval-center.png', 'Human-in-the-Loop Approval Center', 'All AI-proposed external mutations (such as Jira follow-up issue creation) pause in pending approval until explicitly approved or rejected by an authorized member.')">
+          <img src="./05-approval-center.png" alt="Human-in-the-Loop Approval Center" loading="lazy" />
+        </button>
+        <div class="meta">
+          <h2>Human-in-the-Loop Approval Center</h2>
+          <p>All AI-proposed external mutations (such as Jira follow-up issue creation) pause in pending approval until explicitly approved or rejected by an authorized member.</p>
+          <div class="actions">
+            <a class="btn-link" href="./05-approval-center.png" download="05-approval-center.png">Download PNG</a>
+            <button class="btn-link" type="button" onclick="openLightbox('05-approval-center.png', 'Human-in-the-Loop Approval Center', 'All AI-proposed external mutations (such as Jira follow-up issue creation) pause in pending approval until explicitly approved or rejected by an authorized member.')">Inspect Fullscreen</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" data-idx="5">
+        <div class="chrome">
+          <div class="dots"><span></span><span></span><span></span></div>
+          <span class="badge">Data & API</span>
+        </div>
+        <button class="shot-btn" type="button" onclick="openLightbox('06-knowledge-graphql.png', 'Knowledge Index & Tenant-Isolated GraphQL Explorer', 'Per-provider knowledge index health, Recharts vector chunk analytics, ACL-enforced semantic search, and an interactive tenant-scoped GraphQL Explorer.')">
+          <img src="./06-knowledge-graphql.png" alt="Knowledge Index & Tenant-Isolated GraphQL Explorer" loading="lazy" />
+        </button>
+        <div class="meta">
+          <h2>Knowledge Index & Tenant-Isolated GraphQL Explorer</h2>
+          <p>Per-provider knowledge index health, Recharts vector chunk analytics, ACL-enforced semantic search, and an interactive tenant-scoped GraphQL Explorer.</p>
+          <div class="actions">
+            <a class="btn-link" href="./06-knowledge-graphql.png" download="06-knowledge-graphql.png">Download PNG</a>
+            <button class="btn-link" type="button" onclick="openLightbox('06-knowledge-graphql.png', 'Knowledge Index & Tenant-Isolated GraphQL Explorer', 'Per-provider knowledge index health, Recharts vector chunk analytics, ACL-enforced semantic search, and an interactive tenant-scoped GraphQL Explorer.')">Inspect Fullscreen</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" data-idx="6">
+        <div class="chrome">
+          <div class="dots"><span></span><span></span><span></span></div>
+          <span class="badge">SaaS Governance</span>
+        </div>
+        <button class="shot-btn" type="button" onclick="openLightbox('07-billing-embedded-checkout.png', 'Usage & Billing with Embedded Checkout', 'Stripe Embedded Checkout integration, server-side monthly quota meters, AI latency & cost telemetry, and immediate or period-end cancellation controls.')">
+          <img src="./07-billing-embedded-checkout.png" alt="Usage & Billing with Embedded Checkout" loading="lazy" />
+        </button>
+        <div class="meta">
+          <h2>Usage & Billing with Embedded Checkout</h2>
+          <p>Stripe Embedded Checkout integration, server-side monthly quota meters, AI latency & cost telemetry, and immediate or period-end cancellation controls.</p>
+          <div class="actions">
+            <a class="btn-link" href="./07-billing-embedded-checkout.png" download="07-billing-embedded-checkout.png">Download PNG</a>
+            <button class="btn-link" type="button" onclick="openLightbox('07-billing-embedded-checkout.png', 'Usage & Billing with Embedded Checkout', 'Stripe Embedded Checkout integration, server-side monthly quota meters, AI latency & cost telemetry, and immediate or period-end cancellation controls.')">Inspect Fullscreen</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card" data-idx="7">
+        <div class="chrome">
+          <div class="dots"><span></span><span></span><span></span></div>
+          <span class="badge">Dark Workspace</span>
+        </div>
+        <button class="shot-btn" type="button" onclick="openLightbox('08-dashboard-graphite-dark.png', 'Linear Graphite Theme Mode', 'One-click theme switcher transitions the entire OrbitDesk workspace cleanly between Apple Liquid Glass, Linear Graphite, and Editorial Paper.')">
+          <img src="./08-dashboard-graphite-dark.png" alt="Linear Graphite Theme Mode" loading="lazy" />
+        </button>
+        <div class="meta">
+          <h2>Linear Graphite Theme Mode</h2>
+          <p>One-click theme switcher transitions the entire OrbitDesk workspace cleanly between Apple Liquid Glass, Linear Graphite, and Editorial Paper.</p>
+          <div class="actions">
+            <a class="btn-link" href="./08-dashboard-graphite-dark.png" download="08-dashboard-graphite-dark.png">Download PNG</a>
+            <button class="btn-link" type="button" onclick="openLightbox('08-dashboard-graphite-dark.png', 'Linear Graphite Theme Mode', 'One-click theme switcher transitions the entire OrbitDesk workspace cleanly between Apple Liquid Glass, Linear Graphite, and Editorial Paper.')">Inspect Fullscreen</button>
+          </div>
+        </div>
+      </article>
+      </main>
+    </div>
+    <dialog id="lightbox" onclick="if (event.target === this) this.close()">
+      <div class="lb-head">
+        <strong id="lb-title"></strong>
+        <button class="btn-link" type="button" onclick="document.getElementById('lightbox').close()">Close</button>
+      </div>
+      <img id="lb-img" class="lb-img" alt="" />
+      <div id="lb-cap" class="lb-cap"></div>
+    </dialog>
+    <script>
+      function openLightbox(src, title, cap) {
+        document.getElementById('lb-img').src = './' + src;
+        document.getElementById('lb-title').textContent = title;
+        document.getElementById('lb-cap').textContent = cap;
+        document.getElementById('lightbox').showModal();
+      }
+    </script>
+  </body>
+</html>

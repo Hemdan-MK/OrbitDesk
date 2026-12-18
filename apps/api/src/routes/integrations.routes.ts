@@ -743,18 +743,18 @@ export function createIntegrationsRouter(deps: IntegrationsRouterDeps): Router {
 
         const params: unknown[] = [auth.organizationId, principals];
         const clauses = [
-          `organization_id = $1`,
-          `provider = 'jira'`,
-          `(visibility = 'org' OR allowed_principals && $2::text[])`,
+          `ei.organization_id = $1`,
+          `ei.provider = 'jira'`,
+          `(ei.visibility = 'org' OR ei.allowed_principals && $2::text[])`,
         ];
 
         if (query.priority) {
           params.push(query.priority);
-          clauses.push(`LOWER(priority) = LOWER($${params.length})`);
+          clauses.push(`LOWER(ei.priority) = LOWER($${params.length})`);
         }
         if (query.status) {
           params.push(query.status);
-          clauses.push(`LOWER(status) = LOWER($${params.length})`);
+          clauses.push(`LOWER(ei.status) = LOWER($${params.length})`);
         }
         params.push(query.limit);
 
@@ -768,12 +768,28 @@ export function createIntegrationsRouter(deps: IntegrationsRouterDeps): Router {
           url: string | null;
           visibility: string;
           synced_at: Date;
+          source_updated_at: Date | null;
+          metadata_json: Record<string, unknown> | null;
+          connection_name: string | null;
         }>(
           `
-          SELECT id, external_id, title, content, status, priority, url, visibility, synced_at
-          FROM external_items
+          SELECT
+            ei.id,
+            ei.external_id,
+            ei.title,
+            ei.content,
+            ei.status,
+            ei.priority,
+            ei.url,
+            ei.visibility,
+            ei.synced_at,
+            ei.source_updated_at,
+            ei.metadata_json,
+            ic.display_name AS connection_name
+          FROM external_items ei
+          LEFT JOIN integration_connections ic ON ic.id = ei.connection_id
           WHERE ${clauses.join(' AND ')}
-          ORDER BY synced_at DESC, external_id ASC
+          ORDER BY ei.synced_at DESC, ei.external_id ASC
           LIMIT $${params.length}
           `,
           params,
@@ -782,17 +798,41 @@ export function createIntegrationsRouter(deps: IntegrationsRouterDeps): Router {
         res.status(200).json(
           buildSuccessResponse(
             {
-              issues: result.rows.map((row) => ({
-                id: row.id,
-                key: row.external_id,
-                title: row.title,
-                content: row.content,
-                status: row.status,
-                priority: row.priority,
-                url: row.url,
-                visibility: row.visibility,
-                syncedAt: row.synced_at.toISOString(),
-              })),
+              issues: result.rows.map((row) => {
+                const meta = row.metadata_json ?? {};
+                const projectKey =
+                  typeof meta.projectKey === 'string'
+                    ? meta.projectKey
+                    : (row.external_id.split('-')[0] ?? null);
+                const labels = Array.isArray(meta.labels)
+                  ? meta.labels.filter((item): item is string => typeof item === 'string')
+                  : [];
+                return {
+                  id: row.id,
+                  key: row.external_id,
+                  title: row.title,
+                  content: row.content,
+                  status: row.status,
+                  priority: row.priority,
+                  url: row.url,
+                  visibility: row.visibility,
+                  syncedAt: row.synced_at.toISOString(),
+                  createdAt: typeof meta.sourceCreatedAt === 'string' ? meta.sourceCreatedAt : null,
+                  sourceUpdatedAt: row.source_updated_at
+                    ? row.source_updated_at.toISOString()
+                    : null,
+                  connectionName: row.connection_name,
+                  projectKey,
+                  projectName: typeof meta.projectName === 'string' ? meta.projectName : null,
+                  issueType: typeof meta.issueType === 'string' ? meta.issueType : null,
+                  assignee: typeof meta.assignee === 'string' ? meta.assignee : null,
+                  reporter: typeof meta.reporter === 'string' ? meta.reporter : null,
+                  creator: typeof meta.creator === 'string' ? meta.creator : null,
+                  labels,
+                  commentCount: typeof meta.commentCount === 'number' ? meta.commentCount : 0,
+                  securityLevel: typeof meta.securityLevel === 'string' ? meta.securityLevel : null,
+                };
+              }),
             },
             req.requestId,
           ),

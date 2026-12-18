@@ -308,6 +308,56 @@ export function createBillingRouter(deps: BillingRouterDeps): Router {
     },
   );
 
+  router.post(
+    '/billing/cancel-now',
+    requireAuth,
+    requirePermission('billing:manage'),
+    (req, res, next) => {
+      void (async () => {
+        const sub = await ensureOrganizationSubscription(deps.pool, req.auth!.organizationId);
+        const freePlanRes = await deps.pool.query<{ id: string }>(
+          'SELECT id FROM plans WHERE code = $1 LIMIT 1',
+          ['free'],
+        );
+        const freePlanId = freePlanRes.rows[0]?.id;
+        if (!freePlanId) {
+          throw new AppError(500, 'INTERNAL_ERROR', 'Starter "free" plan is missing');
+        }
+
+        await deps.pool.query(
+          `
+          UPDATE subscriptions
+          SET
+            plan_id = $2,
+            status = 'active',
+            cancel_at_period_end = FALSE,
+            provider_subscription_id = NULL,
+            updated_at = NOW()
+          WHERE id = $1
+          `,
+          [sub.subscriptionId, freePlanId],
+        );
+
+        await recordAuditEvent(deps.pool, {
+          organizationId: req.auth!.organizationId,
+          actorUserId: req.auth!.userId,
+          action: 'billing.subscription_canceled_now',
+          resourceType: 'subscription',
+          resourceId: sub.subscriptionId,
+          requestId: req.requestId,
+          metadata: { previousPlanCode: sub.planCode, downgradedTo: 'free' },
+        });
+
+        const updated = await ensureOrganizationSubscription(deps.pool, req.auth!.organizationId);
+        res
+          .status(200)
+          .json(
+            buildSuccessResponse({ subscription: updated, downgradedTo: 'free' }, req.requestId),
+          );
+      })().catch(next);
+    },
+  );
+
   router.post('/webhooks/:provider', (req, res, next) => {
     void (async () => {
       const provider = z.enum(['stripe', 'stripe_test']).parse(req.params.provider);

@@ -22,7 +22,6 @@ import {
   createConversation,
   fetchConversationDetail,
   fetchConversations,
-  fetchDashboardOverview,
   saveEvidenceReport,
   sendConversationMessage,
   type AssistantReply,
@@ -98,13 +97,6 @@ export function AssistantPage() {
     queryKey: ['conversations', session?.activeOrganization.id],
     queryFn: () => fetchConversations(apiBaseUrl, session!.token),
     enabled: Boolean(session),
-  });
-
-  const overviewQuery = useQuery({
-    queryKey: ['dashboard-overview', session?.activeOrganization.id],
-    queryFn: () => fetchDashboardOverview(apiBaseUrl, session!.token),
-    enabled: Boolean(session),
-    retry: false,
   });
 
   const threadDetailQuery = useQuery({
@@ -229,8 +221,6 @@ export function AssistantPage() {
     }
   }
 
-  const aiBackend = overviewQuery.data?.aiMetrics.aiProvider;
-  const ragBackend = overviewQuery.data?.aiMetrics.embeddingProvider;
   const conversations = conversationsQuery.data?.conversations ?? [];
   const activeConversation = conversations.find((c) => c.id === activeConvId) ?? null;
 
@@ -261,12 +251,10 @@ export function AssistantPage() {
   }, [timelineTurns.length, pendingUserPrompt, busy]);
 
   return (
-    <div className="flex flex-col gap-4 lg:grid lg:h-[calc(100vh-7.25rem)] lg:min-h-[620px] lg:grid-cols-[270px_minmax(0,1fr)]">
+    <div className="flex flex-col gap-4 lg:grid lg:h-[calc(100vh-8.25rem)] lg:min-h-[580px] lg:grid-cols-[270px_minmax(0,1fr)]">
       <ConversationSidebar
         conversations={conversations}
         activeId={activeConvId}
-        aiBackend={aiBackend}
-        ragBackend={ragBackend}
         onSelect={(id) => {
           setActiveConvId(id);
           setError(null);
@@ -292,11 +280,6 @@ export function AssistantPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {aiBackend && (
-              <Badge tone={aiBackend === 'local_deterministic' ? 'warning' : 'success'}>
-                LLM: {aiBackend} · RAG: {ragBackend ?? aiBackend}
-              </Badge>
-            )}
             <Link
               to="/reports"
               className="orbit-subsurface rounded-xl px-3 py-1.5 text-xs font-semibold orbit-text-primary transition hover:border-[var(--accent-primary)]"
@@ -306,7 +289,7 @@ export function AssistantPage() {
           </div>
         </header>
 
-        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+        <div className="orbit-scroll flex-1 space-y-5 overflow-y-auto px-5 py-5">
           {timelineTurns.length === 0 && !pendingUserPrompt && (
             <div className="mx-auto flex max-w-3xl flex-col items-center justify-center py-6 text-center">
               <div className="orbit-accent-bg flex h-12 w-12 items-center justify-center rounded-2xl">
@@ -371,10 +354,11 @@ export function AssistantPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-bold orbit-text-primary">OrbitDesk</span>
-                      <span className="font-mono text-[11px] orbit-text-muted">
-                        {turn.model ?? 'orbitdesk'}
-                        {rich?.latencyMs !== undefined ? ` · ${rich.latencyMs} ms` : ''}
-                      </span>
+                      {rich?.latencyMs !== undefined && (
+                        <span className="font-mono text-[11px] orbit-text-muted">
+                          {rich.latencyMs} ms
+                        </span>
+                      )}
                       {turn.abstained && (
                         <Badge tone="warning">Abstained: insufficient evidence</Badge>
                       )}

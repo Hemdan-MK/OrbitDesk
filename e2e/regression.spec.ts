@@ -137,6 +137,11 @@ test.describe.serial('OrbitDesk Full-Application Regression Suite', () => {
     await expect(ownerPage.getByText('OPS-201')).toBeVisible();
     await expect(ownerPage.getByText('OPS-202')).toBeVisible();
 
+    // Navigate to Synced Jira History sub-page under Workflows & Reports
+    await nav.getByRole('link', { name: 'Synced Jira History' }).click();
+    await expect(ownerPage.getByRole('heading', { name: 'Synced Jira History' })).toBeVisible();
+    await expect(ownerPage.getByText('OPS-201').first()).toBeVisible();
+
     // Verify Knowledge & Sync status and cross-platform search
     await nav.getByRole('link', { name: 'Knowledge & Sync' }).click();
     await expect(
@@ -331,9 +336,16 @@ test.describe.serial('OrbitDesk Full-Application Regression Suite', () => {
     await ownerPage.getByRole('button', { name: 'Cancel at Period End' }).click();
     await expect(ownerPage.getByText('Subscription marked to cancel at period end.')).toBeVisible();
 
-    // 6b. Audit Logs (most recent 20 events cover billing, approvals, workflows, invitations, and syncs)
+    await ownerPage.getByRole('button', { name: 'Subscription Cancel Now' }).click();
+    await expect(
+      ownerPage.getByText('Subscription canceled immediately and reverted to Starter (free) plan.'),
+    ).toBeVisible();
+    await expect(ownerPage.getByRole('button', { name: 'Upgrade to Pro' })).toBeVisible();
+
+    // 6b. Audit Logs (most recent 50 events cover billing, approvals, workflows, invitations, and syncs)
     await nav.getByRole('link', { name: 'Audit Logs' }).click();
     await expect(ownerPage.getByRole('heading', { name: 'Audit Logs' })).toBeVisible();
+    await expect(ownerPage.getByText('billing.subscription_canceled_now').first()).toBeVisible();
     await expect(ownerPage.getByText('billing.cancel_requested').first()).toBeVisible();
     await expect(ownerPage.getByText('billing.checkout_initiated').first()).toBeVisible();
     await expect(ownerPage.getByText('tool.rejected').first()).toBeVisible();

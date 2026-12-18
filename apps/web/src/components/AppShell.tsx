@@ -6,6 +6,7 @@ import {
   CreditCard,
   Database,
   GitBranch,
+  History,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -31,7 +32,12 @@ const NAV_GROUPS = [
     items: [
       { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
       { to: '/assistant', label: 'AI Assistant', icon: Bot },
-      { to: '/workflows', label: 'Workflows & Reports', icon: GitBranch },
+      {
+        to: '/workflows',
+        label: 'Workflows & Reports',
+        icon: GitBranch,
+        children: [{ to: '/workflows/jira-history', label: 'Synced Jira History', icon: History }],
+      },
       { to: '/approvals', label: 'Approval Center', icon: CheckCircle2, badgeKey: 'approvals' },
     ],
   },
@@ -110,9 +116,9 @@ export function AppShell() {
   }
 
   return (
-    <div className="orbit-backdrop min-h-screen overflow-x-hidden md:flex">
+    <div className="orbit-backdrop min-h-screen overflow-x-hidden md:flex md:h-screen md:overflow-hidden">
       <aside
-        className={`orbit-glass-dock flex flex-col justify-between transition-[width] duration-200 md:sticky md:top-3 md:my-3 md:ml-3 md:h-[calc(100vh-1.5rem)] md:shrink-0 ${
+        className={`orbit-glass-dock flex flex-col justify-between transition-[width] duration-200 md:my-3 md:ml-3 md:h-[calc(100vh-1.5rem)] md:shrink-0 ${
           collapsed ? 'md:w-[76px]' : 'md:w-[264px]'
         }`}
       >
@@ -190,7 +196,7 @@ export function AppShell() {
           )}
 
           <nav
-            className={`${mobileMenuOpen ? 'block' : 'hidden'} flex-1 space-y-3 overflow-y-auto p-2.5 md:block`}
+            className={`${mobileMenuOpen ? 'block' : 'hidden'} orbit-scroll flex-1 space-y-3 overflow-y-auto p-2.5 md:block`}
             aria-label="Main Navigation"
           >
             {NAV_GROUPS.map((section) => (
@@ -201,56 +207,104 @@ export function AppShell() {
                   </p>
                 )}
                 <div className="space-y-1">
-                  {section.items.map(({ to, label, icon: Icon, end, badgeKey }) => (
-                    <NavLink
-                      key={to}
-                      to={to}
-                      end={end}
-                      onClick={() => setMobileMenuOpen(false)}
-                      title={collapsed ? label : undefined}
-                      aria-label={label}
-                      className={({ isActive }) =>
-                        `group relative flex items-center rounded-xl text-sm font-medium transition ${
-                          collapsed
-                            ? 'mx-auto h-10 w-10 justify-center p-0'
-                            : 'justify-between gap-2.5 px-2.5 py-2'
-                        } ${
-                          isActive
-                            ? 'orbit-accent-soft border border-[var(--border-strong)] font-semibold shadow-xs'
-                            : 'border border-transparent orbit-text-secondary hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]'
-                        }`
-                      }
-                    >
-                      {({ isActive }) => (
-                        <>
-                          <span
-                            className={`flex items-center overflow-hidden ${
-                              collapsed ? 'justify-center' : 'gap-2.5'
-                            }`}
-                          >
-                            <Icon
-                              className={`h-4 w-4 shrink-0 ${
-                                isActive
-                                  ? 'orbit-accent'
-                                  : 'orbit-text-muted group-hover:text-[var(--text-primary)]'
-                              }`}
-                            />
-                            {!collapsed && <span className="truncate">{label}</span>}
-                          </span>
-                          {!collapsed && badgeKey === 'approvals' && pendingApprovals > 0 && (
-                            <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-600">
-                              {pendingApprovals}
-                            </span>
-                          )}
-                          {collapsed && badgeKey === 'approvals' && pendingApprovals > 0 && (
+                  {section.items.map(({ to, label, icon: Icon, end, badgeKey, children }) => (
+                    <div key={to} className="space-y-0.5">
+                      <NavLink
+                        to={to}
+                        end={end}
+                        onClick={() => setMobileMenuOpen(false)}
+                        title={collapsed ? label : undefined}
+                        aria-label={label}
+                        className={({ isActive }) =>
+                          `group relative flex items-center rounded-xl text-sm font-medium transition ${
+                            collapsed
+                              ? 'mx-auto h-10 w-10 justify-center p-0'
+                              : 'justify-between gap-2.5 px-2.5 py-2'
+                          } ${
+                            isActive
+                              ? 'orbit-accent-soft border border-[var(--border-strong)] font-semibold shadow-xs'
+                              : 'border border-transparent orbit-text-secondary hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]'
+                          }`
+                        }
+                      >
+                        {({ isActive }) => (
+                          <>
                             <span
-                              className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white/70"
-                              aria-label={`${pendingApprovals} pending approvals`}
-                            />
-                          )}
-                        </>
+                              className={`flex items-center overflow-hidden ${
+                                collapsed ? 'justify-center' : 'gap-2.5'
+                              }`}
+                            >
+                              <Icon
+                                className={`h-4 w-4 shrink-0 ${
+                                  isActive
+                                    ? 'orbit-accent'
+                                    : 'orbit-text-muted group-hover:text-[var(--text-primary)]'
+                                }`}
+                              />
+                              {!collapsed && <span className="truncate">{label}</span>}
+                            </span>
+                            {!collapsed && badgeKey === 'approvals' && pendingApprovals > 0 && (
+                              <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-600">
+                                {pendingApprovals}
+                              </span>
+                            )}
+                            {collapsed && badgeKey === 'approvals' && pendingApprovals > 0 && (
+                              <span
+                                className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white/70"
+                                aria-label={`${pendingApprovals} pending approvals`}
+                              />
+                            )}
+                          </>
+                        )}
+                      </NavLink>
+
+                      {children && children.length > 0 && (
+                        <div
+                          className={
+                            collapsed
+                              ? 'space-y-0.5'
+                              : 'ml-4 space-y-0.5 border-l border-[var(--border-subtle)] pl-2.5'
+                          }
+                        >
+                          {children.map((sub) => {
+                            const SubIcon = sub.icon;
+                            return (
+                              <NavLink
+                                key={sub.to}
+                                to={sub.to}
+                                onClick={() => setMobileMenuOpen(false)}
+                                title={collapsed ? sub.label : undefined}
+                                aria-label={sub.label}
+                                className={({ isActive }) =>
+                                  `group flex items-center rounded-xl text-xs font-medium transition ${
+                                    collapsed
+                                      ? 'mx-auto h-9 w-9 justify-center p-0'
+                                      : 'gap-2 px-2.5 py-1.5'
+                                  } ${
+                                    isActive
+                                      ? 'orbit-accent-soft border border-[var(--border-strong)] font-semibold'
+                                      : 'border border-transparent orbit-text-secondary hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]'
+                                  }`
+                                }
+                              >
+                                {({ isActive }) => (
+                                  <>
+                                    <SubIcon
+                                      className={`h-3.5 w-3.5 shrink-0 ${
+                                        isActive
+                                          ? 'orbit-accent'
+                                          : 'orbit-text-muted group-hover:text-[var(--text-primary)]'
+                                      }`}
+                                    />
+                                    {!collapsed && <span className="truncate">{sub.label}</span>}
+                                  </>
+                                )}
+                              </NavLink>
+                            );
+                          })}
+                        </div>
                       )}
-                    </NavLink>
+                    </div>
                   ))}
                 </div>
               </div>
@@ -281,8 +335,8 @@ export function AppShell() {
         )}
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="orbit-glass-dock sticky top-3 z-20 mx-4 mt-3 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 md:mx-6">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <header className="orbit-glass-dock z-20 mx-4 mt-3 flex shrink-0 flex-wrap items-center justify-between gap-3 px-4 py-2.5 md:mx-6">
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
@@ -318,8 +372,10 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 p-4 md:p-6">
-          <Outlet />
+        <main className="orbit-scroll min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
+          <div className="mx-auto w-full max-w-6xl">
+            <Outlet />
+          </div>
         </main>
       </div>
 

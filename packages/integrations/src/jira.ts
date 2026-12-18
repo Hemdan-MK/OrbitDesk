@@ -26,8 +26,13 @@ export interface JiraRawIssue {
     status?: { name?: string };
     priority?: { name?: string };
     assignee?: { accountId?: string; displayName?: string; emailAddress?: string } | null;
+    reporter?: { accountId?: string; displayName?: string; emailAddress?: string } | null;
+    creator?: { accountId?: string; displayName?: string; emailAddress?: string } | null;
+    issuetype?: { name?: string } | null;
+    project?: { key?: string; name?: string } | null;
     labels?: string[];
     security?: { name?: string } | null;
+    created?: string;
     updated?: string;
     comment?: {
       comments?: Array<{
@@ -212,7 +217,8 @@ export class JiraClient {
   ): Promise<JiraRawIssue[]> {
     const base = assertSafeExternalUrl(auth.baseUrl, this.ssrfOptions);
     const boundedMax = String(Math.max(1, Math.min(maxResults, 100)));
-    const fields = 'summary,description,status,priority,assignee,labels,security,updated,comment';
+    const fields =
+      'summary,description,status,priority,assignee,reporter,creator,issuetype,project,labels,security,created,updated,comment';
 
     // Jira Cloud deprecated /rest/api/3/search in favor of /rest/api/3/search/jql; fall back on 404/405 for older instances/mocks.
     const jqlEndpoint = new URL('/rest/api/3/search/jql', base);
@@ -480,8 +486,17 @@ export function normalizeJiraIssue(
     allowedPrincipals,
     metadata: {
       jiraId: issue.id,
+      projectKey: issue.fields.project?.key ?? issue.key.split('-')[0] ?? null,
+      projectName: issue.fields.project?.name ?? null,
+      issueType: issue.fields.issuetype?.name ?? 'Task',
       labels,
       assignee: issue.fields.assignee?.displayName ?? null,
+      assigneeEmail: issue.fields.assignee?.emailAddress ?? null,
+      reporter: issue.fields.reporter?.displayName ?? null,
+      reporterEmail: issue.fields.reporter?.emailAddress ?? null,
+      creator: issue.fields.creator?.displayName ?? null,
+      sourceCreatedAt: issue.fields.created ?? null,
+      commentCount: comments.length,
       securityLevel: issue.fields.security?.name ?? null,
     },
     sourceUpdatedAt: issue.fields.updated ?? null,

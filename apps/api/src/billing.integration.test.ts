@@ -196,5 +196,24 @@ describe('Milestone 7: Plans, Usage Quotas & Signed Idempotent Billing Webhooks'
 
     expect(completeRes.body.data.subscription.planCode).toBe('pro');
     expect(completeRes.body.data.webhook.status).toBe('processed');
+
+    // Immediate cancellation downgrades back to free and restores starter quota
+    const cancelNowRes = await request(app)
+      .post('/api/v1/billing/cancel-now')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    expect(cancelNowRes.body.data.subscription.planCode).toBe('free');
+    expect(cancelNowRes.body.data.subscription.limits.aiRequestsPerMonth).toBe(25);
+    expect(cancelNowRes.body.data.downgradedTo).toBe('free');
+
+    const auditRes = await request(app)
+      .get('/api/v1/audit-events')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const canceledAudit = (auditRes.body.data.events as Array<{ action: string }>).find(
+      (e) => e.action === 'billing.subscription_canceled_now',
+    );
+    expect(canceledAudit).toBeDefined();
   });
 });
