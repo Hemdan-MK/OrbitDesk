@@ -37,7 +37,9 @@ packages/
   integrations/   # SSRF-safe Jira/Slack/Drive/GitHub clients, S3 storage, pgvector retrieval
   ai/             # LLM providers, safety/citations, dot-MCP tools, workflows, eval suite
 e2e/
-  orbitdesk.spec.ts # Real-browser Playwright E2E vertical-slice suite
+  helpers/          # Ephemeral mock Jira/Slack/Drive/GitHub servers & stack runner
+  regression.spec.ts # Full-application 6-test Playwright browser regression suite
+  live-smoke.spec.ts # Opt-in read-only smoke test for real external credentials (ORBITDESK_LIVE_E2E=1)
 scripts/
   seed-demo.ts    # Idempotent demo organization & user seed script
 ```
@@ -55,7 +57,7 @@ scripts/
    cp .env.example .env
    ```
 
-2. Start PostgreSQL (`pgvector`), Redis, and RustFS object storage:
+2. Start PostgreSQL (`pgvector`), Redis, and RustFS object storage (S3 on host port `9010`, console on `9011`):
 
    ```bash
    docker compose up -d
@@ -83,13 +85,24 @@ scripts/
    npm run dev:web
    ```
 
-6. Run formatting, linting, build, typecheck, unit/integration tests, AI evaluations, and real-browser Playwright E2E tests:
+6. Run formatting, linting, build, typecheck, unit/integration tests, AI evaluations, and the real-browser Playwright full regression suite:
 
    ```bash
    npm run check
    npm run eval
-   npm run test:e2e
+   npm run test:regression
    ```
+
+   To optionally run the read-only live integration smoke test against real accounts (supplying credentials only via environment variables, never committed to Git):
+
+   ```powershell
+   $env:ORBITDESK_LIVE_E2E = "1"
+   # Set LIVE_JIRA_URL, LIVE_JIRA_EMAIL, LIVE_JIRA_API_TOKEN (and optionally LIVE_SLACK_BOT_TOKEN,
+   # LIVE_GOOGLE_DRIVE_ACCESS_TOKEN, LIVE_GITHUB_OWNER, LIVE_GITHUB_REPO, LIVE_GITHUB_TOKEN)
+   npx playwright test e2e/live-smoke.spec.ts
+   ```
+
+   GitHub Actions CI ([.github/workflows/ci.yml](./.github/workflows/ci.yml)) also executes `verify` (`format:check`, `lint`, `build`, `typecheck`, `eval`) followed by `e2e-regression` against live PostgreSQL, Redis, and RustFS service containers.
 
 ## Frontend Routes (`apps/web`)
 
