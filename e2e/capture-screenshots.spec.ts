@@ -8,8 +8,15 @@ const SCREENSHOTS_DIR = path.join(ROOT_DIR, 'docs', 'screenshots');
 
 const SCREENSHOT_ITEMS = [
   {
+    file: '00-login-liquid-glass.png',
+    title: 'Sign In — macOS Tahoe Liquid Glass',
+    badge: 'Auth & Health',
+    caption:
+      'Split-panel macOS Tahoe Liquid Glass sign-in page with capability highlights, live API/PostgreSQL/Redis readiness probe, and creator portfolio attribution footer.',
+  },
+  {
     file: '01-dashboard-liquid-glass.png',
-    title: 'Operations Dashboard — Apple Liquid Glass',
+    title: 'Operations Dashboard — macOS Tahoe Liquid Glass',
     badge: 'Executive Overview',
     caption:
       'Translucent Liquid Glass command center featuring real-time Recharts telemetry, indexed vector chunk distribution, connected sync pulse, pending approval queue, and quick playbooks.',
@@ -95,12 +102,12 @@ function buildShowcaseHtml(): string {
     <title>OrbitDesk — Product &amp; Architecture Screenshot Showcase</title>
     <style>
       :root {
-        --bg: #d3e2f8;
-        --glass: rgba(255, 255, 255, 0.56);
-        --border: rgba(255, 255, 255, 0.78);
-        --ink: #131926;
-        --muted: #495367;
-        --accent: #0066dc;
+        --bg: #cfd9df;
+        --glass: rgba(255, 255, 255, 0.48);
+        --border: rgba(255, 255, 255, 0.72);
+        --ink: #11161f;
+        --muted: #3f4b5b;
+        --accent: #164e63;
       }
       * { box-sizing: border-box; }
       body {
@@ -109,9 +116,10 @@ function buildShowcaseHtml(): string {
         font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         color: var(--ink);
         background:
-          radial-gradient(960px 620px at 8% -8%, rgba(38, 126, 255, 0.42), transparent 58%),
-          radial-gradient(840px 560px at 94% 6%, rgba(42, 206, 222, 0.34), transparent 56%),
-          radial-gradient(760px 520px at 82% 88%, rgba(255, 168, 138, 0.28), transparent 58%),
+          radial-gradient(960px 640px at 8% -4%, rgba(36, 118, 132, 0.44), transparent 58%),
+          radial-gradient(840px 580px at 92% 6%, rgba(114, 174, 168, 0.38), transparent 56%),
+          radial-gradient(760px 520px at 80% 90%, rgba(235, 186, 146, 0.42), transparent 58%),
+          radial-gradient(860px 620px at 14% 94%, rgba(124, 132, 164, 0.34), transparent 60%),
           var(--bg);
         background-attachment: fixed;
         padding: 40px 24px 64px;
@@ -134,7 +142,7 @@ function buildShowcaseHtml(): string {
         text-transform: uppercase;
         letter-spacing: 0.08em;
         color: var(--accent);
-        background: rgba(0, 102, 220, 0.12);
+        background: rgba(22, 78, 99, 0.11);
         padding: 4px 10px;
         border-radius: 9999px;
       }
@@ -169,7 +177,7 @@ function buildShowcaseHtml(): string {
         font-size: 11px;
         font-weight: 700;
         color: var(--accent);
-        background: rgba(0, 102, 220, 0.12);
+        background: rgba(22, 78, 99, 0.11);
         padding: 3px 10px;
         border-radius: 9999px;
       }
@@ -263,7 +271,7 @@ test.describe('OrbitDesk Portfolio & LinkedIn Screenshot Generator', () => {
     if (mocks) await mocks.close();
   });
 
-  test('captures 8 Retina portfolio screenshots and builds docs/screenshots/showcase.html', async ({
+  test('captures 9 Retina portfolio screenshots and builds docs/screenshots/showcase.html', async ({
     browser,
   }) => {
     test.setTimeout(180_000);
@@ -274,8 +282,16 @@ test.describe('OrbitDesk Portfolio & LinkedIn Screenshot Generator', () => {
     const page = await context.newPage();
 
     try {
+      // 0. Capture redesigned Login page (macOS Tahoe Liquid Glass + System Health + Hemdan footer)
+      await page.goto(`${stack.webUrl}/login`);
+      await expect(page.getByRole('heading', { name: 'System Health & Readiness' })).toBeVisible();
+      await expect(page.getByText('ready').first()).toBeVisible();
+      await page.waitForTimeout(450);
+      await page.screenshot({ path: path.join(SCREENSHOTS_DIR, '00-login-liquid-glass.png') });
+
       // 1. Register realistic portfolio org
-      await page.goto(`${stack.webUrl}/register`);
+      await page.getByRole('link', { name: /Register/i }).click();
+      await expect(page.getByRole('heading', { name: 'Create Organization' })).toBeVisible();
       await page.getByLabel('Email').fill(`portfolio-${Date.now()}@orbitdesk.dev`);
       await page.getByLabel('Password').fill('OrbitDeskDemo123!');
       await page.getByLabel('Display Name').fill('Alex Morgan');

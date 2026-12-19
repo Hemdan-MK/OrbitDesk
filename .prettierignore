@@ -5,7 +5,6 @@ coverage/
 .env
 .env.*
 !.env.example
-0*.md
 AGENTS.md
 CLAUDE.md
 docs/

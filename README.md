@@ -1,5 +1,7 @@
 # OrbitDesk
 
+> **Hiiiii guys, it's me [Hemdan](https://hemdan-iota.vercel.app/)!** Welcome to **OrbitDesk** — my integration-first AI business workflow intelligence platform. Check out my portfolio at [hemdan-iota.vercel.app](https://hemdan-iota.vercel.app/).
+
 **Ask once. Understand everything. Execute approved actions across your business tools.**
 
 OrbitDesk is an integration-first **AI Business Workflow Intelligence Platform** engineered as a production-grade TypeScript monorepo. It connects Jira, Slack, Google Drive, and GitHub with AES-256-GCM encrypted credentials, builds a permission-aware `pgvector` knowledge index, synthesizes citation-backed intelligence with deterministic abstention, and orchestrates durable BullMQ workflows gated by a human-in-the-loop Approval Center and append-only audit log.
@@ -10,9 +12,13 @@ OrbitDesk is an integration-first **AI Business Workflow Intelligence Platform**
 
 ## Visual Showcase
 
+### Sign In — macOS Tahoe Liquid Glass
+
+![OrbitDesk Login in macOS Tahoe Liquid Glass](./docs/screenshots/00-login-liquid-glass.png)
+
 ### Operations Dashboard
 
-![OrbitDesk Operations Dashboard in Apple Liquid Glass](./docs/screenshots/01-dashboard-liquid-glass.png)
+![OrbitDesk Operations Dashboard in macOS Tahoe Liquid Glass](./docs/screenshots/01-dashboard-liquid-glass.png)
 
 ### AI Workflow Assistant Studio
 
@@ -199,10 +205,17 @@ OrbitDesk includes ready-to-deploy free-tier configuration files:
 
 ## Documentation
 
-- [Implementation Plan &amp; Repository Audit](./IMPLEMENTATION_PLAN.md)
+All project specifications and operational guides live cleanly in [`./docs`](./docs):
+
+- [Project Brief](./docs/00_PROJECT_BRIEF.md)
+- [Product Requirements](./docs/01_PRODUCT_REQUIREMENTS.md)
+- [Architecture](./docs/02_ARCHITECTURE.md)
+- [Data Model](./docs/03_DATA_MODEL.md)
+- [API &amp; AI Contracts](./docs/04_API_AND_AI_CONTRACTS.md)
+- [Security &amp; AI Reliability](./docs/05_SECURITY_AND_AI_RELIABILITY.md)
+- [Testing &amp; Acceptance](./docs/06_TESTING_AND_ACCEPTANCE.md)
+- [Environment &amp; Deployment](./docs/07_ENVIRONMENT_AND_DEPLOYMENT.md)
+- [Implementation Roadmap](./docs/08_IMPLEMENTATION_ROADMAP.md)
 - [Implementation Status](./docs/IMPLEMENTATION_STATUS.md)
-- [Portfolio Screenshot Showcase (HTML)](./docs/screenshots/showcase.html)
 - [Operations Runbook](./docs/OPERATIONS_RUNBOOK.md)
-- [Architecture](./02_ARCHITECTURE.md)
-- [Security &amp; AI Reliability](./05_SECURITY_AND_AI_RELIABILITY.md)
-- [Implementation Roadmap](./08_IMPLEMENTATION_ROADMAP.md)
+- [Portfolio Screenshot Showcase (HTML)](./docs/screenshots/showcase.html)

@@ -67,6 +67,7 @@ export async function startOrbitDeskStack(options?: {
       process.env.ENCRYPTION_MASTER_KEY ?? 'e2e-encryption-master-key-min-32-chars!!',
     LLM_PROVIDER: 'local_deterministic',
     EMBEDDING_PROVIDER: 'local_deterministic',
+    VITE_ENABLE_COLD_START_LOADER: 'false',
     PORT: String(apiPort),
     WORKER_HEALTH_PORT: String(workerPort),
     WEB_ORIGIN: webUrl,
@@ -117,6 +118,8 @@ export async function startOrbitDeskStack(options?: {
       waitForHttp(`${workerHealthUrl}/health`, workerLogs),
       waitForHttp(webUrl, webLogs),
     ]);
+    // Pre-warm Vite's module graph so cold CI runners finish optimizeDeps before Playwright opens /login.
+    await waitForHttp(`${webUrl}/src/main.tsx`, webLogs, 45_000);
   } catch (err) {
     killChild(apiProc);
     killChild(workerProc);

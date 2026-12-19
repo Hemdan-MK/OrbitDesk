@@ -8,23 +8,31 @@ test.describe.serial('OrbitDesk Full-Application Regression Suite', () => {
   let ownerContext: BrowserContext;
   let ownerPage: Page;
 
-  const uniqueSuffix = Date.now();
-  const ownerEmail = `reg-owner-${uniqueSuffix}@orbitdesk.test`;
+  let uniqueSuffix = '';
+  let ownerEmail = '';
   const ownerPassword = 'RegPassword123!';
-  const memberEmail = `reg-member-${uniqueSuffix}@orbitdesk.test`;
+  let memberEmail = '';
   const memberPassword = 'RegPassword123!';
+  const pageErrors: string[] = [];
 
   let orgAId = '';
   let inviteTokenForMember = '';
 
   test.beforeAll(async ({ browser }) => {
+    uniqueSuffix = `${Date.now()}-${Math.floor(Math.random() * 10_000)}`;
+    ownerEmail = `reg-owner-${uniqueSuffix}@orbitdesk.test`;
+    memberEmail = `reg-member-${uniqueSuffix}@orbitdesk.test`;
     mocks = await startMockProviders();
     stack = await startOrbitDeskStack();
     ownerContext = await browser.newContext();
     ownerPage = await ownerContext.newPage();
+    ownerPage.on('pageerror', (err) => pageErrors.push(err.message));
   });
 
   test.afterAll(async () => {
+    if (pageErrors.length > 0) {
+      console.error('Captured browser pageerrors:', pageErrors);
+    }
     await ownerContext?.close();
     await stack?.stop();
     await mocks?.close();
@@ -45,6 +53,7 @@ test.describe.serial('OrbitDesk Full-Application Regression Suite', () => {
 
     // 1b. Register Owner + Org A
     await ownerPage.getByRole('link', { name: /Register/i }).click();
+    await expect(ownerPage.getByRole('heading', { name: 'Create Organization' })).toBeVisible();
     await ownerPage.getByLabel('Email').fill(ownerEmail);
     await ownerPage.getByLabel('Password').fill(ownerPassword);
     await ownerPage.getByLabel('Display Name').fill('Regression Owner');
