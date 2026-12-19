@@ -22,7 +22,7 @@ export function createDatabasePool(options: DatabasePoolOptions): Pool {
   return new Pool({
     connectionString: options.connectionString,
     max: options.max ?? 10,
-    connectionTimeoutMillis: options.connectionTimeoutMs ?? 3000,
+    connectionTimeoutMillis: options.connectionTimeoutMs ?? 10000,
     idleTimeoutMillis: options.idleTimeoutMs ?? 30000,
   });
 }

@@ -1,0 +1,48 @@
+services:
+  - type: web
+    name: orbitdesk-api
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm install && npm run build
+    startCommand: npm run start:combined
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      - key: AUTO_SYNC_INTERVAL_MINUTES
+        value: '60'
+      - key: WORKER_HEALTH_PORT
+        value: '4001'
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: ACCESS_TOKEN_SECRET
+        generateValue: true
+      - key: ENCRYPTION_MASTER_KEY
+        generateValue: true
+      - key: LLM_PROVIDER
+        value: local_deterministic
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        value: gemini-4-hydrogen
+      - key: EMBEDDING_PROVIDER
+        value: local_deterministic
+      - key: EMBEDDING_MODEL
+        value: gemini-embedding-001
+      - key: PAYMENT_PROVIDER
+        value: stripe_test
+      - key: PAYMENT_API_KEY
+        sync: false
+      - key: PAYMENT_WEBHOOK_SECRET
+        generateValue: true
+      - key: STRIPE_PUBLISHABLE_KEY
+        sync: false

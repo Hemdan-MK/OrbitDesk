@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { ColdStartGate } from './components/ColdStartGate';
 
 function jsonResponse(data: unknown, status = 200) {
   return new Response(
@@ -406,5 +407,42 @@ describe('@orbitdesk/web App', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Sign In to Workspace' })).toBeInTheDocument();
     });
+  });
+
+  it('shows the free-tier cold-start loader until the backend /health probe succeeds', async () => {
+    let calls = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      calls += 1;
+      if (calls === 1) {
+        return new Response('Service Unavailable', { status: 503 });
+      }
+      return jsonResponse({
+        status: 'ok',
+        service: 'orbitdesk-api',
+        version: '0.1.0',
+        uptimeSeconds: 1,
+      });
+    });
+
+    render(
+      <ColdStartGate
+        apiBaseUrl="https://orbitdesk-api.onrender.com"
+        enabled={true}
+        graceDelayMs={10}
+        pollIntervalMs={40}
+      >
+        <div>Workspace Ready</div>
+      </ColdStartGate>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /Waking Up OrbitDesk Server/i })).toBeVisible();
+      expect(screen.getByText(/free cloud tier/i)).toBeVisible();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('Workspace Ready')).toBeVisible();
+    });
+    expect(calls).toBeGreaterThanOrEqual(2);
   });
 });

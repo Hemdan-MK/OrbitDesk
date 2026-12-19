@@ -13,7 +13,8 @@ export function createRedisClient(redisUrl: string): Redis {
     lazyConnect: true,
     maxRetriesPerRequest: 1,
     enableReadyCheck: false,
-    connectTimeout: 2000,
+    connectTimeout: 5000,
+    ...(redisUrl.startsWith('rediss://') ? { tls: {} } : {}),
     retryStrategy: () => null,
   });
 }

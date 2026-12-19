@@ -158,7 +158,7 @@ scripts/
 ## Verification &amp; Portfolio Media Commands
 
 ```bash
-npm run check               # Prettier format:check + ESLint + full TS/Vite build + typecheck + Vitest suites (61/61 tests)
+npm run check               # Prettier format:check + ESLint + full TS/Vite build + typecheck + Vitest suites (62/62 tests)
 npm run eval                # AI safety, citation, abstention, RBAC & prompt-injection evaluation suite (10/10 cases)
 npm run test:regression     # Real-browser Chromium Playwright full regression suite (6/6 tests)
 npm run screenshots:capture # Capture 8 Retina (2x) PNGs + interactive docs/screenshots/showcase.html
@@ -173,6 +173,14 @@ $env:ORBITDESK_LIVE_E2E = "1"
 # LIVE_GOOGLE_DRIVE_ACCESS_TOKEN, LIVE_GITHUB_OWNER, LIVE_GITHUB_REPO, LIVE_GITHUB_TOKEN)
 npx playwright test e2e/live-smoke.spec.ts
 ```
+
+## Free Cloud Hosting (Vercel + Neon + Redis Cloud + Render)
+
+OrbitDesk includes ready-to-deploy free-tier configuration files:
+
+- **[`render.yaml`](./render.yaml) &amp; [`scripts/start-combined.mjs`](./scripts/start-combined.mjs)** (`npm run start:combined`): Runs idempotent SQL migrations and starts both `apps/api` and `apps/worker` together in one free Render Web Service container. Supports TLS (`rediss://`) + username Redis URLs and extended Neon Postgres connection timeouts.
+- **[`apps/web/vercel.json`](./apps/web/vercel.json)**: SPA rewrite rules for React Router deep links on Vercel.
+- **Free-Tier Cold-Start Loader (`ColdStartGate.tsx`)**: Automatically displays a Liquid Glass wake-up overlay (`"Waking Up OrbitDesk Server…"`) whenever the frontend targets a non-local backend URL that is cold-starting (or when `VITE_ENABLE_COLD_START_LOADER=true`), polling `/health` until ready with zero flicker for warm servers or local dev.
 
 ## Frontend Routes (`apps/web`)
 

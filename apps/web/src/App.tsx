@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
+import { ColdStartGate } from './components/ColdStartGate';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ApprovalCenterPage } from './pages/ApprovalCenterPage';
@@ -53,41 +54,46 @@ export function App({ apiBaseUrl = DEFAULT_API_BASE_URL }: { apiBaseUrl?: string
 
   return (
     <ThemeProvider>
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider apiBaseUrl={apiBaseUrl}>
-          <Routes>
-            <Route path="/login" element={<PublicOnlyAuth mode="login" />} />
-            <Route path="/register" element={<PublicOnlyAuth mode="register" />} />
-            <Route
-              element={
-                <RequireAuth>
-                  <AppShell />
-                </RequireAuth>
-              }
-            >
-              <Route path="/" element={<DashboardPage />} />
-              <Route path="/onboarding" element={<SettingsHubPage initialTab="onboarding" />} />
-              <Route path="/assistant" element={<AssistantPage />} />
-              <Route path="/integrations" element={<IntegrationsPage />} />
-              <Route path="/knowledge" element={<KnowledgePage />} />
-              <Route path="/workflows" element={<WorkflowsPage initialTab="runs" />} />
-              <Route path="/workflows/jira-history" element={<JiraHistoryPage />} />
-              <Route path="/approvals" element={<ApprovalCenterPage />} />
-              <Route path="/reports" element={<WorkflowsPage initialTab="reports" />} />
-              <Route path="/settings" element={<SettingsHubPage initialTab="organization" />} />
+      <ColdStartGate apiBaseUrl={apiBaseUrl}>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider apiBaseUrl={apiBaseUrl}>
+            <Routes>
+              <Route path="/login" element={<PublicOnlyAuth mode="login" />} />
+              <Route path="/register" element={<PublicOnlyAuth mode="register" />} />
               <Route
-                path="/settings/organization"
-                element={<SettingsHubPage initialTab="organization" />}
-              />
-              <Route path="/settings/profile" element={<SettingsHubPage initialTab="profile" />} />
-              <Route path="/settings/team" element={<TeamPage />} />
-              <Route path="/billing" element={<BillingPage />} />
-              <Route path="/audit" element={<AuditLogsPage />} />
-            </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </AuthProvider>
-      </QueryClientProvider>
+                element={
+                  <RequireAuth>
+                    <AppShell />
+                  </RequireAuth>
+                }
+              >
+                <Route path="/" element={<DashboardPage />} />
+                <Route path="/onboarding" element={<SettingsHubPage initialTab="onboarding" />} />
+                <Route path="/assistant" element={<AssistantPage />} />
+                <Route path="/integrations" element={<IntegrationsPage />} />
+                <Route path="/knowledge" element={<KnowledgePage />} />
+                <Route path="/workflows" element={<WorkflowsPage initialTab="runs" />} />
+                <Route path="/workflows/jira-history" element={<JiraHistoryPage />} />
+                <Route path="/approvals" element={<ApprovalCenterPage />} />
+                <Route path="/reports" element={<WorkflowsPage initialTab="reports" />} />
+                <Route path="/settings" element={<SettingsHubPage initialTab="organization" />} />
+                <Route
+                  path="/settings/organization"
+                  element={<SettingsHubPage initialTab="organization" />}
+                />
+                <Route
+                  path="/settings/profile"
+                  element={<SettingsHubPage initialTab="profile" />}
+                />
+                <Route path="/settings/team" element={<TeamPage />} />
+                <Route path="/billing" element={<BillingPage />} />
+                <Route path="/audit" element={<AuditLogsPage />} />
+              </Route>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </AuthProvider>
+        </QueryClientProvider>
+      </ColdStartGate>
     </ThemeProvider>
   );
 }
