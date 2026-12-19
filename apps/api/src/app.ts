@@ -100,7 +100,11 @@ export function createApp(options: CreateAppOptions): Express {
     app.set('trust proxy', 1);
   }
   const allowedOrigin = options.config.WEB_ORIGIN.replace(/\/+$/, '');
-  app.use(helmet());
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
   app.use(
     cors({
       origin: allowedOrigin,

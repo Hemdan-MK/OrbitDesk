@@ -56,10 +56,11 @@ export function ColdStartGate({
   const probeHealth = useCallback(async (): Promise<boolean> => {
     const normalizedBase = apiBaseUrl.replace(/\/+$/, '');
     const controller = new AbortController();
-    const abortTimer = setTimeout(() => controller.abort(), 4500);
+    const abortTimer = setTimeout(() => controller.abort(), 12000);
     try {
       const res = await fetch(`${normalizedBase}/health`, {
         method: 'GET',
+        cache: 'no-store',
         signal: controller.signal,
       });
       return res.ok;
@@ -250,6 +251,21 @@ export function ColdStartGate({
           <p className="font-mono text-xs orbit-text-muted">
             Elapsed: {elapsedSeconds}s · Attempt #{attempts} · Typical cold start: 15–45s
           </p>
+          {attempts >= 5 && (
+            <p className="text-[11px] orbit-text-muted">
+              Still waiting on{' '}
+              <span className="font-mono">
+                {(() => {
+                  try {
+                    return new URL(apiBaseUrl).host;
+                  } catch {
+                    return apiBaseUrl;
+                  }
+                })()}
+              </span>{' '}
+              — if the server just redeployed, click Check Again Now or refresh.
+            </p>
+          )}
           <div className="flex flex-wrap items-center justify-center gap-2">
             <Button
               size="sm"
