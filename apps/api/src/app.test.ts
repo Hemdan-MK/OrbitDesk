@@ -139,4 +139,28 @@ describe('@orbitdesk/api', () => {
     expect(JSON.stringify(response.body)).not.toContain('secret');
     expect(JSON.stringify(response.body)).not.toContain('postgres://');
   });
+
+  it('enables trust proxy and normalizes trailing slashes on WEB_ORIGIN in production', async () => {
+    const app = createApp({
+      config: {
+        NODE_ENV: 'production',
+        WEB_ORIGIN: 'https://orbitdesk.vercel.app/',
+      },
+      logger: createTestLogger(),
+      readinessChecks: {
+        postgres: async () => ({ status: 'ok', latencyMs: 1 }),
+      },
+    });
+
+    expect(app.get('trust proxy')).toBe(1);
+
+    const response = await request(app)
+      .get('/health')
+      .set('Origin', 'https://orbitdesk.vercel.app')
+      .set('X-Forwarded-For', '203.0.113.10')
+      .expect(200);
+
+    expect(response.headers['access-control-allow-origin']).toBe('https://orbitdesk.vercel.app');
+    expect(response.headers['access-control-allow-credentials']).toBe('true');
+  });
 });

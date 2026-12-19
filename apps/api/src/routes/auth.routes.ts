@@ -31,7 +31,7 @@ function buildOrgSlug(name: string): string {
 function setSessionCookie(res: Response, token: string, isProd: boolean): void {
   res.cookie(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
-    sameSite: 'lax',
+    sameSite: isProd ? 'none' : 'lax',
     secure: isProd,
     path: '/',
     maxAge: SESSION_TTL_DAYS * 24 * 60 * 60 * 1000,
@@ -248,7 +248,12 @@ export function createAuthRouter(pool: Pool, isProd: boolean): Router {
         });
       }
 
-      res.clearCookie(SESSION_COOKIE_NAME, { path: '/' });
+      res.clearCookie(SESSION_COOKIE_NAME, {
+        path: '/',
+        httpOnly: true,
+        sameSite: isProd ? 'none' : 'lax',
+        secure: isProd,
+      });
       res.status(200).json(buildSuccessResponse({ loggedOut: true }, req.requestId));
     })().catch(next);
   });

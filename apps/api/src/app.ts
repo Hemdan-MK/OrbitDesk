@@ -96,10 +96,14 @@ export function createApp(options: CreateAppOptions): Express {
   const llmProvider = options.llmProvider ?? resolveLlmProvider(options.config);
 
   app.disable('x-powered-by');
+  if (isProd) {
+    app.set('trust proxy', 1);
+  }
+  const allowedOrigin = options.config.WEB_ORIGIN.replace(/\/+$/, '');
   app.use(helmet());
   app.use(
     cors({
-      origin: options.config.WEB_ORIGIN,
+      origin: allowedOrigin,
       credentials: true,
     }),
   );
