@@ -53,13 +53,23 @@ export function BillingPage() {
 
   const returnSessionId = searchParams.get('session_id');
   useEffect(() => {
-    if (returnSessionId) {
-      setNotice({
-        tone: 'success',
-        text: `Checkout returned for session ${returnSessionId}. Subscription updates as soon as webhook confirmation arrives.`,
-      });
-    }
-  }, [returnSessionId]);
+    if (!returnSessionId) return;
+    setNotice({
+      tone: 'success',
+      text: `Checkout returned for session ${returnSessionId}. Subscription updates as soon as webhook confirmation arrives.`,
+    });
+    void Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['billing'] }),
+      queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] }),
+    ]);
+    const timer = setTimeout(() => {
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['billing'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] }),
+      ]);
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [returnSessionId, queryClient]);
 
   const data = billingQuery.data;
 

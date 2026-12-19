@@ -242,22 +242,38 @@ export function createBillingRouter(deps: BillingRouterDeps): Router {
               };
 
           const returnOrigin = (deps.webOrigin ?? 'http://localhost:5173').replace(/\/+$/, '');
-          const session = await stripeClient.checkout.sessions.create({
-            ui_mode: 'embedded',
-            mode: 'subscription',
-            line_items: [lineItem],
-            return_url: `${returnOrigin}/billing?session_id={CHECKOUT_SESSION_ID}`,
-            metadata: {
-              organizationId: req.auth!.organizationId,
-              planCode: input.planCode,
-            },
-            subscription_data: {
+          let session: Stripe.Checkout.Session;
+          try {
+            session = await stripeClient.checkout.sessions.create({
+              ui_mode: 'embedded_page',
+              mode: 'subscription',
+              line_items: [lineItem],
+              return_url: `${returnOrigin}/billing?session_id={CHECKOUT_SESSION_ID}`,
               metadata: {
                 organizationId: req.auth!.organizationId,
                 planCode: input.planCode,
               },
-            },
-          });
+              subscription_data: {
+                metadata: {
+                  organizationId: req.auth!.organizationId,
+                  planCode: input.planCode,
+                },
+              },
+            });
+          } catch (error) {
+            if (error instanceof AppError) {
+              throw error;
+            }
+            console.error(
+              'Stripe checkout session creation failed:',
+              error instanceof Error ? error.message : 'Unknown Stripe error',
+            );
+            throw new AppError(
+              502,
+              'SERVICE_UNAVAILABLE',
+              'Unable to initialize Stripe checkout session',
+            );
+          }
 
           res.status(200).json(
             buildSuccessResponse(
