@@ -23,14 +23,19 @@ const CompleteTestCheckoutSchema = z.object({
   planCode: z.enum(['free', 'pro']).default('pro'),
 });
 
+const SupportedWebhookEventTypes = [
+  'checkout.session.completed',
+  'invoice.paid',
+  'invoice.payment_failed',
+  'customer.subscription.deleted',
+] as const;
+
+const WebhookEventTypeSchema = z.enum(SupportedWebhookEventTypes);
+type SupportedWebhookEventType = z.infer<typeof WebhookEventTypeSchema>;
+
 const WebhookPayloadSchema = z.object({
   id: z.string().min(1),
-  type: z.enum([
-    'checkout.session.completed',
-    'invoice.paid',
-    'invoice.payment_failed',
-    'customer.subscription.deleted',
-  ]),
+  type: WebhookEventTypeSchema,
   data: z.object({
     organizationId: z.string().uuid(),
     planCode: z.enum(['free', 'pro']).optional(),
@@ -38,6 +43,100 @@ const WebhookPayloadSchema = z.object({
     providerSubscriptionId: z.string().optional(),
   }),
 });
+
+const UuidSchema = z.string().uuid();
+const PlanCodeSchema = z.enum(['free', 'pro']);
+
+interface ExtractedWebhookEvent {
+  id: string;
+  type: SupportedWebhookEventType;
+  data: {
+    organizationId: string;
+    planCode?: 'free' | 'pro';
+    providerCustomerId?: string;
+    providerSubscriptionId?: string;
+  };
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function asOptionalString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined;
+}
+
+/**
+ * Parses either OrbitDesk's flat test webhook payload or a native Stripe event (`data.object`).
+ * Returns `{ ignored: true, eventType }` for verified events that are unhandled or lack an org UUID.
+ */
+function extractWebhookEventData(
+  body: unknown,
+): { ignored: false; event: ExtractedWebhookEvent } | { ignored: true; eventType: string } {
+  const flatParsed = WebhookPayloadSchema.safeParse(body);
+  if (flatParsed.success) {
+    return { ignored: false, event: flatParsed.data };
+  }
+
+  const root = asRecord(body);
+  const eventId = asOptionalString(root?.id);
+  const rawEventType = asOptionalString(root?.type);
+  const data = asRecord(root?.data);
+  const obj = asRecord(data?.object);
+
+  if (!eventId || !rawEventType || !obj) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Invalid billing webhook payload');
+  }
+
+  const eventTypeParsed = WebhookEventTypeSchema.safeParse(rawEventType);
+  if (!eventTypeParsed.success) {
+    return { ignored: true, eventType: rawEventType };
+  }
+
+  const objMetadata = asRecord(obj.metadata);
+  const subDetails = asRecord(obj.subscription_details);
+  const subDetailsMetadata = asRecord(subDetails?.metadata);
+  const parent = asRecord(obj.parent);
+  const parentSubDetails = asRecord(parent?.subscription_details);
+  const parentSubMetadata = asRecord(parentSubDetails?.metadata);
+
+  const rawOrgId =
+    asOptionalString(objMetadata?.organizationId) ??
+    asOptionalString(subDetailsMetadata?.organizationId) ??
+    asOptionalString(parentSubMetadata?.organizationId);
+  const orgParsed = UuidSchema.safeParse(rawOrgId);
+  if (!orgParsed.success) {
+    return { ignored: true, eventType: rawEventType };
+  }
+
+  const rawPlanCode =
+    asOptionalString(objMetadata?.planCode) ??
+    asOptionalString(subDetailsMetadata?.planCode) ??
+    asOptionalString(parentSubMetadata?.planCode);
+  const planParsed = PlanCodeSchema.safeParse(rawPlanCode);
+
+  const providerCustomerId = asOptionalString(obj.customer);
+  const providerSubscriptionId =
+    eventTypeParsed.data === 'customer.subscription.deleted'
+      ? asOptionalString(obj.id)
+      : asOptionalString(obj.subscription);
+
+  return {
+    ignored: false,
+    event: {
+      id: eventId,
+      type: eventTypeParsed.data,
+      data: {
+        organizationId: orgParsed.data,
+        ...(planParsed.success ? { planCode: planParsed.data } : {}),
+        ...(providerCustomerId ? { providerCustomerId } : {}),
+        ...(providerSubscriptionId ? { providerSubscriptionId } : {}),
+      },
+    },
+  };
+}
 
 export interface BillingRouterDeps {
   pool: Pool;
@@ -57,7 +156,10 @@ export function createBillingRouter(deps: BillingRouterDeps): Router {
   const nodeEnv = deps.nodeEnv ?? 'development';
   const hasRealStripeKey = Boolean(
     deps.paymentApiKey &&
-    (deps.paymentApiKey.startsWith('sk_test_') || deps.paymentApiKey.startsWith('sk_live_')),
+    (deps.paymentApiKey.startsWith('sk_test_') ||
+      deps.paymentApiKey.startsWith('sk_live_') ||
+      deps.paymentApiKey.startsWith('rk_test_') ||
+      deps.paymentApiKey.startsWith('rk_live_')),
   );
   const stripeClient = hasRealStripeKey ? new Stripe(deps.paymentApiKey!) : null;
 
@@ -148,6 +250,12 @@ export function createBillingRouter(deps: BillingRouterDeps): Router {
             metadata: {
               organizationId: req.auth!.organizationId,
               planCode: input.planCode,
+            },
+            subscription_data: {
+              metadata: {
+                organizationId: req.auth!.organizationId,
+                planCode: input.planCode,
+              },
             },
           });
 
@@ -373,13 +481,22 @@ export function createBillingRouter(deps: BillingRouterDeps): Router {
         throw new AppError(400, 'VALIDATION_ERROR', 'Invalid billing webhook signature');
       }
 
-      const payload = WebhookPayloadSchema.parse(req.body);
+      const parsed = extractWebhookEventData(req.body);
+      if (parsed.ignored) {
+        res
+          .status(200)
+          .json(
+            buildSuccessResponse({ ignored: true, eventType: parsed.eventType }, req.requestId),
+          );
+        return;
+      }
+
       const result = await processBillingWebhook(deps.pool, {
         provider,
-        providerEventId: payload.id,
-        eventType: payload.type,
+        providerEventId: parsed.event.id,
+        eventType: parsed.event.type,
         rawBody,
-        data: payload.data,
+        data: parsed.event.data,
         requestId: req.requestId,
       });
 

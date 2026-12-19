@@ -216,4 +216,74 @@ describe('Milestone 7: Plans, Usage Quotas & Signed Idempotent Billing Webhooks'
     );
     expect(canceledAudit).toBeDefined();
   });
+
+  it('accepts signed native Stripe webhook payloads (data.object) and deduplicates replays', async () => {
+    const suffix = randomUUID().slice(0, 8);
+    const reg = await request(app)
+      .post('/api/v1/auth/register')
+      .send({
+        email: `native-stripe-${suffix}@example.com`,
+        password: 'StrongPassword123!',
+        displayName: 'Native Stripe Owner',
+        organizationName: `Native Stripe Org ${suffix}`,
+      })
+      .expect(201);
+
+    const token = reg.body.data.token as string;
+    const orgId = reg.body.data.activeOrganization.id as string;
+
+    const nativePayload = JSON.stringify({
+      id: `evt_native_${suffix}`,
+      type: 'checkout.session.completed',
+      data: {
+        object: {
+          id: `cs_test_${suffix}`,
+          customer: `cus_native_${suffix}`,
+          subscription: `sub_native_${suffix}`,
+          metadata: {
+            organizationId: orgId,
+            planCode: 'pro',
+          },
+        },
+      },
+    });
+    const validSig = signStripeStyleWebhook(nativePayload, TEST_WEBHOOK_SECRET);
+
+    const first = await request(app)
+      .post('/api/v1/webhooks/stripe')
+      .set('content-type', 'application/json')
+      .set('stripe-signature', validSig)
+      .send(nativePayload)
+      .expect(200);
+    expect(first.body.data.status).toBe('processed');
+    expect(first.body.data.deduplicated).toBe(false);
+
+    const replay = await request(app)
+      .post('/api/v1/webhooks/stripe')
+      .set('content-type', 'application/json')
+      .set('stripe-signature', validSig)
+      .send(nativePayload)
+      .expect(200);
+    expect(replay.body.data.deduplicated).toBe(true);
+
+    const afterSub = await request(app)
+      .get('/api/v1/billing/subscription')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(afterSub.body.data.subscription.planCode).toBe('pro');
+
+    // Unhandled verified Stripe events return 200 { ignored: true } so Stripe stops retrying
+    const ignoredPayload = JSON.stringify({
+      id: `evt_ignored_${suffix}`,
+      type: 'payment_intent.created',
+      data: { object: { id: 'pi_123' } },
+    });
+    const ignoredRes = await request(app)
+      .post('/api/v1/webhooks/stripe')
+      .set('content-type', 'application/json')
+      .set('stripe-signature', signStripeStyleWebhook(ignoredPayload, TEST_WEBHOOK_SECRET))
+      .send(ignoredPayload)
+      .expect(200);
+    expect(ignoredRes.body.data.ignored).toBe(true);
+  });
 });
