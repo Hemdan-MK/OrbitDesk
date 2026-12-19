@@ -24,7 +24,7 @@ export function createRedisClient(redisUrl: string): Redis {
  */
 export async function checkRedisHealth(
   redis: RedisPingable & { status?: string; connect?: () => Promise<void> },
-  timeoutMs = 2000,
+  timeoutMs = 5000,
 ): Promise<DependencyStatus> {
   const startedAt = Date.now();
   let timer: ReturnType<typeof setTimeout> | undefined;

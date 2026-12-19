@@ -1,4 +1,7 @@
 {
+  "installCommand": "cd ../.. && npm install --include=dev",
+  "buildCommand": "cd ../.. && npm run build --workspace=@orbitdesk/contracts && npm run build --workspace=@orbitdesk/web",
+  "outputDirectory": "dist",
   "rewrites": [
     {
       "source": "/(.*)",

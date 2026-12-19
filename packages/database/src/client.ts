@@ -32,7 +32,7 @@ export function createDatabasePool(options: DatabasePoolOptions): Pool {
  */
 export async function checkDatabaseHealth(
   pool: Queryable,
-  timeoutMs = 2000,
+  timeoutMs = 5000,
 ): Promise<DependencyStatus> {
   const startedAt = Date.now();
   let timer: ReturnType<typeof setTimeout> | undefined;
