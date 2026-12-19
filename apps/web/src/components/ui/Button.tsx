@@ -3,10 +3,10 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: 'orbit-accent-bg border-transparent',
+  primary: 'orbit-accent-bg border-white/20 backdrop-blur-md',
   secondary:
-    'orbit-subsurface orbit-text-primary hover:border-[var(--accent-primary)] hover:bg-[var(--accent-soft)]',
-  danger: 'border-red-500/35 bg-red-500/10 text-red-600 hover:bg-red-500/20',
+    'orbit-subsurface orbit-text-primary backdrop-blur-md hover:border-[var(--border-strong)] hover:bg-[var(--accent-soft)]',
+  danger: 'border-red-500/35 bg-red-500/10 text-red-600 backdrop-blur-md hover:bg-red-500/20',
   ghost:
     'bg-transparent orbit-text-secondary border-transparent hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]',
 };

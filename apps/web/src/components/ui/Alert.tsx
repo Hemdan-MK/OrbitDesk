@@ -5,7 +5,7 @@ export type AlertTone = 'error' | 'success' | 'info' | 'warning';
 const ALERT_CLASSES: Record<AlertTone, string> = {
   error: 'border-red-500/40 bg-red-500/10 text-red-500',
   success: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-500',
-  info: 'border-sky-500/35 bg-[var(--accent-soft)] orbit-accent',
+  info: 'border-[var(--border-strong)] bg-[var(--accent-soft)] orbit-text-primary backdrop-blur-md',
   warning: 'border-amber-500/40 bg-amber-500/10 text-amber-500',
 };
 

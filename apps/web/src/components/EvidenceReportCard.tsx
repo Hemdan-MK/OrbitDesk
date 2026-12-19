@@ -46,8 +46,8 @@ export function EvidenceReportCard({
       )}
 
       {inferences && inferences.length > 0 && (
-        <div className="rounded-2xl border border-indigo-500/35 bg-indigo-500/10 p-3.5 backdrop-blur-sm">
-          <h3 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-400">
+        <div className="rounded-2xl border border-slate-500/30 bg-slate-500/10 p-3.5 backdrop-blur-sm">
+          <h3 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider orbit-text-secondary">
             <Sparkles className="h-3.5 w-3.5" />
             Inferences
           </h3>
@@ -60,8 +60,8 @@ export function EvidenceReportCard({
       )}
 
       {recommendations && recommendations.length > 0 && (
-        <div className="rounded-2xl border border-sky-500/35 bg-[var(--accent-soft)] p-3.5 backdrop-blur-sm">
-          <h3 className="orbit-accent flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider">
+        <div className="rounded-2xl border border-teal-600/30 bg-teal-500/10 p-3.5 backdrop-blur-sm">
+          <h3 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-teal-700">
             <Compass className="h-3.5 w-3.5" />
             Recommendations
           </h3>

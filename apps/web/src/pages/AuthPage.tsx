@@ -168,7 +168,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
                 to="/login"
                 className={`rounded-full py-2 text-center text-xs font-semibold transition ${
                   mode === 'login'
-                    ? 'orbit-accent-bg'
+                    ? 'orbit-pill-active'
                     : 'orbit-text-secondary hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -178,7 +178,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
                 to="/register"
                 className={`rounded-full py-2 text-center text-xs font-semibold transition ${
                   mode === 'register'
-                    ? 'orbit-accent-bg'
+                    ? 'orbit-pill-active'
                     : 'orbit-text-secondary hover:text-[var(--text-primary)]'
                 }`}
               >

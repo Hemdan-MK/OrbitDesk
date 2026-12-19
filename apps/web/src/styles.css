@@ -3,76 +3,90 @@
 :root,
 :root[data-theme='liquid-glass'] {
   color-scheme: light;
-  --bg-canvas: #c9ddf6;
-  --bg-surface: rgba(255, 255, 255, 0.48);
+  --bg-canvas: #cfd9df;
+  --bg-surface: rgba(255, 255, 255, 0.4);
   --surface-bg: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.66) 0%,
-    rgba(255, 255, 255, 0.34) 52%,
-    rgba(255, 255, 255, 0.52) 100%
+    rgba(255, 255, 255, 0.56) 0%,
+    rgba(255, 255, 255, 0.28) 52%,
+    rgba(255, 255, 255, 0.44) 100%
   );
-  --bg-surface-solid: rgba(255, 255, 255, 0.88);
-  --bg-elevated: rgba(255, 255, 255, 0.44);
-  --bg-input: rgba(255, 255, 255, 0.62);
-  --border-subtle: rgba(255, 255, 255, 0.68);
-  --border-strong: rgba(255, 255, 255, 0.94);
-  --text-primary: #141926;
-  --text-secondary: #3f485b;
-  --text-muted: #5d677c;
-  --accent-primary: #0066dc;
-  --accent-primary-hover: #0054b8;
-  --accent-primary-fg: #ffffff;
-  --accent-bg-gradient: linear-gradient(180deg, #1a88ff 0%, #0066dc 100%);
+  --bg-surface-solid: rgba(255, 255, 255, 0.9);
+  --bg-elevated: rgba(255, 255, 255, 0.36);
+  --bg-input: rgba(255, 255, 255, 0.54);
+  --border-subtle: rgba(255, 255, 255, 0.62);
+  --border-strong: rgba(255, 255, 255, 0.92);
+  --text-primary: #11161f;
+  --text-secondary: #374151;
+  --text-muted: #52606d;
+  --accent-primary: #1a212b;
+  --accent-primary-hover: #0e131a;
+  --accent-primary-fg: #f8fafc;
+  --accent-bg-gradient: linear-gradient(
+    180deg,
+    rgba(36, 42, 54, 0.86) 0%,
+    rgba(16, 20, 27, 0.94) 100%
+  );
   --accent-bg-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.48), 0 8px 20px -6px rgba(0, 102, 220, 0.46);
-  --accent-soft: rgba(0, 113, 227, 0.14);
-  --accent-text: #0056bd;
-  --surface-blur: blur(28px) saturate(215%) brightness(1.04);
-  --input-blur: blur(16px) saturate(180%);
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.34), 0 10px 24px -10px rgba(14, 19, 26, 0.42);
+  --accent-soft: rgba(255, 255, 255, 0.54);
+  --accent-text: #164e63;
+  --pill-active-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.9) 0%,
+    rgba(255, 255, 255, 0.68) 100%
+  );
+  --pill-active-fg: #11161f;
+  --pill-active-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 4px 12px -4px rgba(15, 23, 42, 0.16);
+  --surface-blur: blur(36px) saturate(210%) contrast(1.03);
+  --input-blur: blur(18px) saturate(185%);
   --surface-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.94), inset 1px 0 0 rgba(255, 255, 255, 0.62),
-    inset 0 -1px 2px rgba(15, 42, 96, 0.08), 0 16px 40px -14px rgba(15, 42, 96, 0.2),
-    0 3px 10px -2px rgba(15, 42, 96, 0.08);
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.92), inset 1px 0 0 rgba(255, 255, 255, 0.58),
+    inset 0 -1px 2px rgba(17, 24, 39, 0.08), 0 18px 44px -16px rgba(15, 32, 42, 0.22),
+    0 3px 12px -2px rgba(15, 32, 42, 0.08);
   --subsurface-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 2px 8px -3px rgba(15, 42, 96, 0.08);
+    inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 2px 8px -3px rgba(15, 32, 42, 0.09);
   --canvas-bg-image:
-    radial-gradient(900px 620px at 8% -6%, rgba(38, 126, 255, 0.44), transparent 58%),
-    radial-gradient(780px 560px at 94% 6%, rgba(42, 206, 222, 0.36), transparent 56%),
-    radial-gradient(740px 520px at 78% 88%, rgba(255, 168, 138, 0.28), transparent 58%),
-    radial-gradient(840px 620px at 16% 96%, rgba(110, 126, 255, 0.32), transparent 60%),
-    linear-gradient(155deg, rgba(255, 255, 255, 0.22) 0%, rgba(201, 221, 246, 0.1) 100%);
+    radial-gradient(960px 640px at 8% -4%, rgba(36, 118, 132, 0.44), transparent 58%),
+    radial-gradient(840px 580px at 92% 6%, rgba(114, 174, 168, 0.38), transparent 56%),
+    radial-gradient(760px 520px at 80% 90%, rgba(235, 186, 146, 0.42), transparent 58%),
+    radial-gradient(860px 620px at 14% 94%, rgba(124, 132, 164, 0.34), transparent 60%),
+    linear-gradient(155deg, rgba(248, 250, 252, 0.2) 0%, rgba(207, 217, 223, 0.14) 100%);
   --dock-radius: 24px;
 }
 
 :root[data-theme='graphite'] {
   color-scheme: dark;
-  --bg-canvas: #090a0e;
-  --bg-surface: rgba(20, 23, 31, 0.78);
-  --surface-bg: linear-gradient(155deg, rgba(26, 30, 41, 0.86) 0%, rgba(16, 18, 25, 0.82) 100%);
-  --bg-surface-solid: #141720;
-  --bg-elevated: rgba(27, 31, 42, 0.88);
-  --bg-input: rgba(13, 15, 21, 0.92);
-  --border-subtle: #262b38;
-  --border-strong: rgba(255, 255, 255, 0.12);
+  --bg-canvas: #090a0d;
+  --bg-surface: rgba(20, 22, 28, 0.78);
+  --surface-bg: linear-gradient(155deg, rgba(28, 31, 39, 0.86) 0%, rgba(16, 18, 24, 0.82) 100%);
+  --bg-surface-solid: #14161c;
+  --bg-elevated: rgba(28, 31, 39, 0.86);
+  --bg-input: rgba(12, 14, 19, 0.92);
+  --border-subtle: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
   --text-primary: #f4f6fb;
-  --text-secondary: #a1a8b8;
-  --text-muted: #70788a;
-  --accent-primary: #5e6ad2;
-  --accent-primary-hover: #6e7ae0;
-  --accent-primary-fg: #ffffff;
-  --accent-bg-gradient: linear-gradient(180deg, #6b77e5 0%, #5662cb 100%);
-  --accent-bg-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 20px -8px rgba(94, 106, 210, 0.45);
-  --accent-soft: rgba(94, 106, 210, 0.18);
-  --accent-text: #97a1f3;
-  --surface-blur: blur(20px) saturate(140%);
-  --input-blur: blur(10px);
+  --text-secondary: #a4acb9;
+  --text-muted: #767f90;
+  --accent-primary: #e4e8f2;
+  --accent-primary-hover: #ffffff;
+  --accent-primary-fg: #0b0d12;
+  --accent-bg-gradient: linear-gradient(180deg, #f4f6fb 0%, #dbe1ee 100%);
+  --accent-bg-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 8px 20px -8px rgba(0, 0, 0, 0.55);
+  --accent-soft: rgba(255, 255, 255, 0.1);
+  --accent-text: #d6deee;
+  --pill-active-bg: rgba(255, 255, 255, 0.16);
+  --pill-active-fg: #f8fafc;
+  --pill-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 4px 12px -4px rgba(0, 0, 0, 0.5);
+  --surface-blur: blur(24px) saturate(150%);
+  --input-blur: blur(12px);
   --surface-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.06), 0 14px 34px -14px rgba(0, 0, 0, 0.65);
-  --subsurface-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.08), 0 16px 36px -14px rgba(0, 0, 0, 0.68);
+  --subsurface-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   --canvas-bg-image:
-    radial-gradient(960px 480px at 18% -12%, rgba(94, 106, 210, 0.16), transparent 60%),
-    radial-gradient(700px 420px at 88% 100%, rgba(56, 189, 248, 0.07), transparent 62%);
+    radial-gradient(920px 460px at 18% -10%, rgba(255, 255, 255, 0.07), transparent 60%),
+    radial-gradient(700px 420px at 88% 100%, rgba(148, 163, 184, 0.06), transparent 62%);
   --dock-radius: 18px;
 }
 
@@ -97,6 +111,9 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 12px -4px rgba(22, 22, 21, 0.28);
   --accent-soft: rgba(31, 41, 55, 0.08);
   --accent-text: #1f2937;
+  --pill-active-bg: #1f2937;
+  --pill-active-fg: #ffffff;
+  --pill-active-shadow: 0 2px 8px -2px rgba(22, 22, 21, 0.28);
   --surface-blur: none;
   --input-blur: none;
   --surface-shadow: 0 1px 3px 0 rgba(22, 22, 21, 0.06), 0 8px 24px -14px rgba(22, 22, 21, 0.1);
@@ -217,6 +234,13 @@
   border-radius: 9999px;
 }
 
+.orbit-pill-active {
+  background: var(--pill-active-bg);
+  color: var(--pill-active-fg);
+  box-shadow: var(--pill-active-shadow);
+  border: 1px solid var(--border-strong);
+}
+
 .orbit-border-subtle {
   border-color: var(--border-subtle);
 }
@@ -245,6 +269,8 @@
   background: var(--accent-bg-gradient);
   color: var(--accent-primary-fg);
   box-shadow: var(--accent-bg-shadow);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 .orbit-accent-bg:hover {
