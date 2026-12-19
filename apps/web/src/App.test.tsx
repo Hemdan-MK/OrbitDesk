@@ -68,6 +68,11 @@ describe('@orbitdesk/web App', () => {
     expect(screen.getByText('postgres')).toBeInTheDocument();
     expect(screen.getByText('redis')).toBeInTheDocument();
     expect(screen.getByText('req-ready-1')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Portfolio/i })).toHaveAttribute(
+      'href',
+      'https://hemdan-iota.vercel.app/',
+    );
+    expect(screen.queryByRole('group', { name: 'Design Theme' })).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 

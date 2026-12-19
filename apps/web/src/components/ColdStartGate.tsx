@@ -1,31 +1,30 @@
-import { CheckCircle2, Cloud, Database, Loader2, RefreshCw } from 'lucide-react';
+import { CheckCircle2, Cloud, Database, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from './ui';
 
-function isLocalApiUrl(apiBaseUrl: string): boolean {
+const PORTFOLIO_URL = 'https://hemdan-iota.vercel.app/';
+
+function isForcedPreview(): boolean {
   try {
-    const parsed = new URL(apiBaseUrl);
-    return (
-      parsed.hostname === 'localhost' ||
-      parsed.hostname === '127.0.0.1' ||
-      parsed.hostname === '::1' ||
-      parsed.hostname === '[::1]'
-    );
+    return new URLSearchParams(window.location.search).get('coldstart') === '1';
   } catch {
     return false;
   }
 }
 
-function shouldEnableColdStartGate(apiBaseUrl: string, explicitEnabled?: boolean): boolean {
+function shouldEnableColdStartGate(explicitEnabled?: boolean): boolean {
   if (typeof explicitEnabled === 'boolean') return explicitEnabled;
+  if (isForcedPreview()) return true;
+  if (import.meta.env.VITE_ENABLE_COLD_START_LOADER === 'false') return false;
   if (import.meta.env.VITE_ENABLE_COLD_START_LOADER === 'true') return true;
-  return !isLocalApiUrl(apiBaseUrl);
+  if (import.meta.env.MODE === 'test') return false;
+  return true;
 }
 
 export function ColdStartGate({
   apiBaseUrl,
   enabled,
-  graceDelayMs = 450,
+  graceDelayMs = 350,
   pollIntervalMs = 2500,
   children,
 }: {
@@ -35,9 +34,10 @@ export function ColdStartGate({
   pollIntervalMs?: number;
   children: ReactNode;
 }) {
-  const active = shouldEnableColdStartGate(apiBaseUrl, enabled);
+  const forcedPreview = isForcedPreview();
+  const active = shouldEnableColdStartGate(enabled);
   const [ready, setReady] = useState(!active);
-  const [showOverlay, setShowOverlay] = useState(false);
+  const [showOverlay, setShowOverlay] = useState(forcedPreview);
   const [attempts, setAttempts] = useState(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [checkingNow, setCheckingNow] = useState(false);
@@ -102,11 +102,14 @@ export function ColdStartGate({
     }
 
     startedAtRef.current = Date.now();
-    const graceTimer = setTimeout(() => {
-      if (!unmountedRef.current) {
-        setShowOverlay(true);
-      }
-    }, graceDelayMs);
+    const graceTimer = setTimeout(
+      () => {
+        if (!unmountedRef.current) {
+          setShowOverlay(true);
+        }
+      },
+      forcedPreview ? 0 : graceDelayMs,
+    );
 
     const elapsedTimer = setInterval(() => {
       if (!unmountedRef.current) {
@@ -114,11 +117,22 @@ export function ColdStartGate({
       }
     }, 1000);
 
+    let previewTimer: ReturnType<typeof setTimeout> | undefined;
     setAttempts(1);
     void probeHealth().then((ok) => {
       if (unmountedRef.current) return;
-      clearTimeout(graceTimer);
       if (ok) {
+        if (forcedPreview) {
+          // Hold preview overlay briefly so ?coldstart=1 can be visually inspected even when warm.
+          previewTimer = setTimeout(() => {
+            if (!unmountedRef.current) {
+              setReady(true);
+              setShowOverlay(false);
+            }
+          }, 3200);
+          return;
+        }
+        clearTimeout(graceTimer);
         setReady(true);
         setShowOverlay(false);
         return;
@@ -130,10 +144,11 @@ export function ColdStartGate({
     return () => {
       unmountedRef.current = true;
       clearTimeout(graceTimer);
+      if (previewTimer !== undefined) clearTimeout(previewTimer);
       clearInterval(elapsedTimer);
       clearPollTimer();
     };
-  }, [active, graceDelayMs, pollIntervalMs, probeHealth, scheduleCheck]);
+  }, [active, forcedPreview, graceDelayMs, pollIntervalMs, probeHealth, scheduleCheck]);
 
   async function handleCheckNow() {
     if (checkingNow) return;
@@ -173,7 +188,7 @@ export function ColdStartGate({
 
   return (
     <main
-      className="orbit-backdrop flex min-h-screen items-center justify-center p-6"
+      className="orbit-backdrop flex min-h-screen flex-col items-center justify-center gap-5 p-6"
       role="status"
       aria-live="polite"
     >
@@ -245,7 +260,7 @@ export function ColdStartGate({
               <RefreshCw className={`h-3.5 w-3.5 ${checkingNow ? 'animate-spin' : ''}`} />
               {checkingNow ? 'Checking…' : 'Check Again Now'}
             </Button>
-            {elapsedSeconds >= 20 && (
+            {(elapsedSeconds >= 20 || forcedPreview) && (
               <Button size="sm" variant="ghost" onClick={() => setReady(true)}>
                 Continue to App Anyway
               </Button>
@@ -253,6 +268,18 @@ export function ColdStartGate({
           </div>
         </div>
       </div>
+
+      <p className="text-xs orbit-text-secondary">
+        Built by <strong className="orbit-text-primary">Hemdan</strong> ·{' '}
+        <a
+          href={PORTFOLIO_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="orbit-accent inline-flex items-center gap-1 font-semibold hover:underline"
+        >
+          Portfolio <ExternalLink className="h-3 w-3" />
+        </a>
+      </p>
     </main>
   );
 }

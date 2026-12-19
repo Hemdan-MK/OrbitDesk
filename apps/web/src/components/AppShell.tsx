@@ -5,6 +5,7 @@ import {
   Command,
   CreditCard,
   Database,
+  ExternalLink,
   GitBranch,
   History,
   LayoutDashboard,
@@ -20,9 +21,11 @@ import {
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { THEME_OPTIONS, useTheme } from '../context/ThemeContext';
 import { fetchDashboardOverview, fetchOrganizations, switchOrganization } from '../lib/api';
 import { CommandPalette } from './CommandPalette';
+import { ThemeSwitcher } from './ThemeSwitcher';
+
+const PORTFOLIO_URL = 'https://hemdan-iota.vercel.app/';
 
 const SIDEBAR_STORAGE_KEY = 'orbitdesk_sidebar_collapsed_v1';
 
@@ -69,7 +72,6 @@ function loadSidebarCollapsed(): boolean {
 
 export function AppShell() {
   const { apiBaseUrl, session, setSession, signOut } = useAuth();
-  const { theme, setTheme } = useTheme();
   const queryClient = useQueryClient();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<boolean>(() => loadSidebarCollapsed());
@@ -313,9 +315,9 @@ export function AppShell() {
         </div>
 
         {session && (
-          <div className="border-t border-[var(--border-subtle)] p-2.5">
+          <div className="space-y-2 border-t border-[var(--border-subtle)] p-2.5">
             {!collapsed && (
-              <p className="mb-2 truncate px-1 font-mono text-[11px] orbit-text-secondary">
+              <p className="truncate px-1 font-mono text-[11px] orbit-text-secondary">
                 {session.user.email}
               </p>
             )}
@@ -331,6 +333,27 @@ export function AppShell() {
               <LogOut className="h-4 w-4 shrink-0" />
               {!collapsed && <span>Sign out</span>}
             </button>
+            <a
+              href={PORTFOLIO_URL}
+              target="_blank"
+              rel="noreferrer"
+              title="Done by Hemdan — Portfolio"
+              aria-label="Done by Hemdan — Portfolio"
+              className={`flex items-center justify-center rounded-xl text-[11px] orbit-text-muted transition hover:text-[var(--accent-text)] ${
+                collapsed ? 'mx-auto h-8 w-8' : 'gap-1 px-1 py-0.5'
+              }`}
+            >
+              {collapsed ? (
+                <ExternalLink className="h-3.5 w-3.5" />
+              ) : (
+                <>
+                  <span>
+                    Done by <strong className="orbit-text-secondary">Hemdan</strong>
+                  </span>
+                  <ExternalLink className="h-3 w-3 shrink-0" />
+                </>
+              )}
+            </a>
           </div>
         )}
       </aside>
@@ -349,27 +372,7 @@ export function AppShell() {
             </kbd>
           </button>
 
-          <div
-            className="orbit-pill-glass inline-flex items-center p-1"
-            role="group"
-            aria-label="Design Theme"
-          >
-            {THEME_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setTheme(opt.id)}
-                aria-pressed={theme === opt.id}
-                className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
-                  theme === opt.id
-                    ? 'orbit-accent-bg'
-                    : 'orbit-text-secondary hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <ThemeSwitcher />
         </header>
 
         <main className="orbit-scroll min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
