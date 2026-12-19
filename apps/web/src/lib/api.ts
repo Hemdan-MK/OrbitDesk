@@ -236,29 +236,54 @@ async function apiRequest<T>(
 
 export async function fetchSystemStatus(
   baseUrl: string,
-  timeoutMs = 4000,
+  timeoutMs = 10000,
 ): Promise<SystemStatusSnapshot> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const normalizedBase = baseUrl.replace(/\/+$/, '');
 
-  try {
-    const [healthRes, readyRes] = await Promise.all([
-      fetch(`${normalizedBase}/health`, { signal: controller.signal }),
-      fetch(`${normalizedBase}/ready`, { signal: controller.signal }),
-    ]);
-
-    const healthJson: unknown = await healthRes.json();
-    const healthParsed = HealthSuccessSchema.safeParse(healthJson);
-    if (!healthRes.ok || !healthParsed.success) {
-      throw new Error('API liveness probe returned an invalid or failed response.');
+  const fetchLiveness = async (): Promise<HealthResponse | null> => {
+    for (const path of ['/health', '/api/v1/status'] as const) {
+      try {
+        const res = await fetch(`${normalizedBase}${path}`, {
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        const json: unknown = await res.json();
+        const parsed = HealthSuccessSchema.safeParse(json);
+        if (res.ok && parsed.success) {
+          return parsed.data.data;
+        }
+        return null;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          throw err;
+        }
+        // Try /api/v1/status when /health is blocked by a browser extension (net::ERR_BLOCKED_BY_CLIENT).
+      }
     }
+    return null;
+  };
+
+  try {
+    const [healthData, readyRes] = await Promise.all([
+      fetchLiveness(),
+      fetch(`${normalizedBase}/ready`, {
+        cache: 'no-store',
+        signal: controller.signal,
+      }),
+    ]);
 
     const readyJson: unknown = await readyRes.json();
     const readySuccess = ReadinessSuccessSchema.safeParse(readyJson);
     if (readySuccess.success) {
       return {
-        health: healthParsed.data.data,
+        health: healthData ?? {
+          status: 'ok',
+          service: readySuccess.data.data.service,
+          version: '0.1.0',
+          uptimeSeconds: 0,
+        },
         readiness: readySuccess.data.data,
         requestId: readySuccess.data.meta.requestId,
       };
@@ -269,7 +294,12 @@ export async function fetchSystemStatus(
       const degraded = ReadinessResponseSchema.safeParse(readyError.data.error.details);
       if (degraded.success) {
         return {
-          health: healthParsed.data.data,
+          health: healthData ?? {
+            status: 'ok',
+            service: degraded.data.service,
+            version: '0.1.0',
+            uptimeSeconds: 0,
+          },
           readiness: degraded.data,
           requestId: readyError.data.meta.requestId,
         };

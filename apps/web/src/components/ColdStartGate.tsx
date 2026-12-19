@@ -44,6 +44,7 @@ export function ColdStartGate({
 
   const startedAtRef = useRef<number>(Date.now());
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const probePathRef = useRef<'/health' | '/api/v1/status' | '/ready'>('/health');
   const unmountedRef = useRef(false);
 
   const clearPollTimer = () => {
@@ -55,20 +56,38 @@ export function ColdStartGate({
 
   const probeHealth = useCallback(async (): Promise<boolean> => {
     const normalizedBase = apiBaseUrl.replace(/\/+$/, '');
-    const controller = new AbortController();
-    const abortTimer = setTimeout(() => controller.abort(), 12000);
-    try {
-      const res = await fetch(`${normalizedBase}/health`, {
-        method: 'GET',
-        cache: 'no-store',
-        signal: controller.signal,
-      });
-      return res.ok;
-    } catch {
-      return false;
-    } finally {
-      clearTimeout(abortTimer);
+    const allPaths: Array<'/health' | '/api/v1/status' | '/ready'> = [
+      '/health',
+      '/api/v1/status',
+      '/ready',
+    ];
+    const startIdx = allPaths.indexOf(probePathRef.current);
+    const orderedPaths = startIdx > 0 ? allPaths.slice(startIdx) : allPaths;
+
+    for (const path of orderedPaths) {
+      const controller = new AbortController();
+      const abortTimer = setTimeout(() => controller.abort(), 12000);
+      try {
+        const res = await fetch(`${normalizedBase}${path}`, {
+          method: 'GET',
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        if (res.ok) {
+          probePathRef.current = path;
+          return true;
+        }
+        return false;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return false;
+        }
+        // Network error or extension block (e.g. net::ERR_BLOCKED_BY_CLIENT on /health): try fallback path.
+      } finally {
+        clearTimeout(abortTimer);
+      }
     }
+    return false;
   }, [apiBaseUrl]);
 
   const scheduleCheck = useCallback(

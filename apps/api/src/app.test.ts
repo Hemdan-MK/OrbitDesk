@@ -52,6 +52,12 @@ describe('@orbitdesk/api', () => {
 
     const v1Response = await request(app).get('/api/v1/health').expect(200);
     expect(v1Response.body.ok).toBe(true);
+
+    const livezResponse = await request(app).get('/livez').expect(200);
+    expect(livezResponse.body.ok).toBe(true);
+
+    const statusResponse = await request(app).get('/api/v1/status').expect(200);
+    expect(statusResponse.body.ok).toBe(true);
   });
 
   it('replaces malformed correlation IDs from untrusted headers', async () => {

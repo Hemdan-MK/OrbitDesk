@@ -194,11 +194,13 @@ export function createApp(options: CreateAppOptions): Express {
   };
 
   app.get('/health', handleHealth);
+  app.get('/livez', handleHealth);
   app.get('/ready', handleReady);
 
   const v1Router = express.Router();
   v1Router.use(apiLimiter);
   v1Router.get('/health', handleHealth);
+  v1Router.get('/status', handleHealth);
   v1Router.get('/ready', handleReady);
 
   if (options.pool) {

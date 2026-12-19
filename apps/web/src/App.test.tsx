@@ -450,4 +450,50 @@ describe('@orbitdesk/web App', () => {
     });
     expect(calls).toBeGreaterThanOrEqual(2);
   });
+
+  it('falls back to /api/v1/status when /health is blocked by a browser extension', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/health')) {
+        throw new TypeError('Failed to fetch');
+      }
+      if (url.endsWith('/api/v1/status')) {
+        return jsonResponse({
+          status: 'ok',
+          service: 'orbitdesk-api',
+          version: '0.1.0',
+          uptimeSeconds: 42,
+        });
+      }
+      return jsonResponse({
+        status: 'ready',
+        service: 'orbitdesk-api',
+        dependencies: {
+          postgres: { status: 'ok', latencyMs: 12 },
+          redis: { status: 'ok', latencyMs: 5 },
+        },
+      });
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <ColdStartGate
+          apiBaseUrl="https://orbitdesk-api.onrender.com"
+          enabled={true}
+          graceDelayMs={10}
+          pollIntervalMs={40}
+        >
+          <App apiBaseUrl="https://orbitdesk-api.onrender.com" />
+        </ColdStartGate>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('ready')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('postgres')).toBeInTheDocument();
+    expect(screen.getByText('redis')).toBeInTheDocument();
+    expect(screen.queryByText(/Connection error/i)).not.toBeInTheDocument();
+  });
 });

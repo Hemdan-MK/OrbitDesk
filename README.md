@@ -4,8 +4,6 @@
 
 > **Live Demo**: [orbit-desk-taupe.vercel.app](https://orbit-desk-taupe.vercel.app/) _(hosted on a free tier — the first visit after idle automatically wakes the backend in ~20–40s)_
 
-> **Live Demo**: [orbit-desk-taupe.vercel.app](https://orbit-desk-taupe.vercel.app/) *(hosted on a free tier — the first visit after idle automatically wakes the backend in ~20–40s)*
-
 **Ask once. Understand everything. Execute approved actions across your business tools.**
 
 OrbitDesk is an integration-first **AI Business Workflow Intelligence Platform** engineered as a production-grade TypeScript monorepo. It connects Jira, Slack, Google Drive, and GitHub with AES-256-GCM encrypted credentials, builds a permission-aware `pgvector` knowledge index, synthesizes citation-backed intelligence with deterministic abstention, and orchestrates durable BullMQ workflows gated by a human-in-the-loop Approval Center and append-only audit log.
