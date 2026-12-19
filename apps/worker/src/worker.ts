@@ -264,7 +264,7 @@ export async function createWorkerRuntime(options: WorkerRuntimeOptions): Promis
 
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
-    server.listen(options.config.WORKER_HEALTH_PORT, () => {
+    server.listen(options.config.WORKER_HEALTH_PORT, '127.0.0.1', () => {
       server.off('error', reject);
       resolve();
     });

@@ -55,6 +55,21 @@ async function checkRedisHealth(redis: Redis, timeoutMs = 2000): Promise<Depende
   }
 }
 
+function parseRedisConnection(redisUrl: string) {
+  const parsed = new URL(redisUrl);
+  const dbMatch = /^\/(\d+)$/.exec(parsed.pathname);
+  const db = dbMatch ? Number(dbMatch[1]) : undefined;
+  return {
+    host: parsed.hostname,
+    port: Number(parsed.port || 6379),
+    ...(parsed.username ? { username: decodeURIComponent(parsed.username) } : {}),
+    ...(parsed.password ? { password: decodeURIComponent(parsed.password) } : {}),
+    ...(parsed.protocol === 'rediss:' ? { tls: {} } : {}),
+    ...(db !== undefined ? { db } : {}),
+    maxRetriesPerRequest: null,
+  };
+}
+
 async function start(): Promise<void> {
   loadRootEnvIfPresent();
   const config = parseWorkerConfig();
@@ -76,10 +91,6 @@ async function start(): Promise<void> {
     // Readiness probe handles transient Redis errors gracefully.
   });
 
-  const bullRedis = new Redis(config.REDIS_URL, {
-    maxRetriesPerRequest: null,
-  });
-
   const runtime = await createWorkerRuntime({
     config,
     logger,
@@ -89,7 +100,7 @@ async function start(): Promise<void> {
     },
     queueConfig: {
       pool,
-      redisConnection: bullRedis,
+      redisConnection: parseRedisConnection(config.REDIS_URL),
       encryptionMasterKey,
       embeddingProvider: resolveEmbeddingProvider(config),
       llmProvider: resolveWorkerLlmProvider(config),
@@ -100,12 +111,7 @@ async function start(): Promise<void> {
 
   const shutdown = async (signal: string): Promise<void> => {
     logger.info({ signal }, 'Shutting down OrbitDesk worker');
-    await Promise.allSettled([
-      runtime.stop(),
-      closeDatabasePool(pool),
-      redis.quit(),
-      bullRedis.quit(),
-    ]);
+    await Promise.allSettled([runtime.stop(), closeDatabasePool(pool), redis.quit()]);
     process.exit(0);
   };
 
